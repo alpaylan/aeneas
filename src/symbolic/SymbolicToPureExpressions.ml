@@ -100,7 +100,7 @@ let eval_ctx_to_symbolic_assignments_info (ctx : bs_ctx) (ectx : C.eval_ctx) :
     (fvar * string) list =
   let info : (fvar * string) list ref = ref [] in
   let push_info fv name = info := (fv, name) :: !info in
-  let shared_loans = (fst (compute_ctx_ids ectx)).shared_loans_to_values in
+  let shared_loans = ctx_get_shared_loans_to_values ectx in
   let visitor =
     object (self)
       inherit [_] C.iter_eval_ctx

@@ -864,6 +864,31 @@ let compute_ctx_ids (ctx : eval_ctx) : ids_sets * ids_to_values =
 
 let empty_ids_set = fst (compute_ctxs_ids [])
 
+(** Compute the map from the shared loans in a context to the shared values.
+
+    This is the [shared_loans_to_values] field of [compute_ctx_ids], without the
+    other sets: the visitors explore the same values in the same order (the
+    other methods [compute_ids] overrides are on leaves, or call [super]). *)
+let ctx_get_shared_loans_to_values (ctx : eval_ctx) : tvalue BorrowId.Map.t =
+  let shared_loans_to_values = ref BorrowId.Map.empty in
+  let obj =
+    object
+      inherit [_] iter_eval_ctx as super
+
+      method! visit_VSharedLoan env bid sv =
+        shared_loans_to_values :=
+          BorrowId.Map.add bid sv !shared_loans_to_values;
+        super#visit_VSharedLoan env bid sv
+
+      method! visit_ASharedLoan env pm bid sv child =
+        shared_loans_to_values :=
+          BorrowId.Map.add bid sv !shared_loans_to_values;
+        super#visit_ASharedLoan env pm bid sv child
+    end
+  in
+  obj#visit_eval_ctx () ctx;
+  !shared_loans_to_values
+
 let initialize_eval_ctx (span : Meta.span option) (ctx : decls_ctx)
     (region_groups : region_group_id list) (type_vars : type_param list)
     (const_generic_vars : const_generic_param list) (marked_ids : marked_ids) :

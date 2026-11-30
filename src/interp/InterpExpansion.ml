@@ -55,6 +55,14 @@ let apply_symbolic_expansion_to_target_aevalues (span : Meta.span)
     object (self)
       inherit [_] map_eval_ctx as super
 
+      (** Types and literals contain no values, and this visitor doesn't
+          override any of the methods used to explore them: we keep them as they
+          are rather than rebuilding them (the contexts are stored in the
+          symbolic AST, so the copies would be retained). *)
+      method! visit_ty _ ty = ty
+
+      method! visit_literal _ lit = lit
+
       (** When visiting an abstraction, we remember the regions it owns to be
           able to properly reduce projectors when expanding symbolic values *)
       method! visit_abs current_abs abs =
@@ -245,6 +253,14 @@ let replace_symbolic_values (span : Meta.span) (at_most_once : bool)
     object
       inherit [_] map_eval_ctx as super
 
+      (** Types and literals contain no values, and this visitor doesn't
+          override any of the methods used to explore them: we keep them as they
+          are rather than rebuilding them (the contexts are stored in the
+          symbolic AST, so the copies would be retained). *)
+      method! visit_ty _ ty = ty
+
+      method! visit_literal _ lit = lit
+
       method! visit_VSymbolic env spc =
         if same_symbolic_id spc original_sv then replace ()
         else super#visit_VSymbolic env spc
@@ -381,6 +397,14 @@ let expand_symbolic_value_shared_borrow (span : Meta.span)
   let obj =
     object (self)
       inherit [_] map_eval_ctx as super
+
+      (** Types and literals contain no values, and this visitor doesn't
+          override any of the methods used to explore them: we keep them as they
+          are rather than rebuilding them (the contexts are stored in the
+          symbolic AST, so the copies would be retained). *)
+      method! visit_ty _ ty = ty
+
+      method! visit_literal _ lit = lit
 
       method! visit_VSymbolic env sv =
         if same_symbolic_id sv original_sv then

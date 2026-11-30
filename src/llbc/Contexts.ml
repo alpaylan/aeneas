@@ -277,9 +277,8 @@ let env_update_var_value (span : Meta.span) (env : env) (vid : LocalId.id)
   let rec update env =
     match env with
     | [] -> [%craise] span "Unexpected"
-    | EBinding ((BVar b as var), v) :: env' ->
-        if b.index = vid then EBinding (var, nv) :: env'
-        else EBinding (var, v) :: update env'
+    | (EBinding ((BVar b as var), _) as ee) :: env' ->
+        if b.index = vid then EBinding (var, nv) :: env' else ee :: update env'
     | ((EBinding (BDummy _, _) | EAbs _) as ee) :: env' -> ee :: update env'
     | EFrame :: _ -> [%craise] span "End of frame"
   in

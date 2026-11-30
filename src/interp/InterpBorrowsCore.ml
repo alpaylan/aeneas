@@ -647,6 +647,38 @@ let lookup_loan (span : Meta.span) (ek : exploration_kind) (l : BorrowId.id)
 let ctx_lookup_loan_opt span ek l ctx = lookup_loan_opt span ek l ctx.env
 let ctx_lookup_loan span ek l ctx = lookup_loan span ek l ctx.env
 
+(** Map a function over a list, sharing the elements for which [f] returns its
+    argument, as well as the longest suffix of unchanged elements. *)
+let rec map_keep_unchanged (f : 'a -> 'a) (l : 'a list) : 'a list =
+  match l with
+  | [] -> l
+  | x :: tl ->
+      let x' = f x in
+      let tl' = map_keep_unchanged f tl in
+      if x' == x && tl' == tl then l else x' :: tl'
+
+(** Does an environment element contain the (concrete) loan [l]?
+
+    We explore everything, including the mutable borrows, the shared loans and
+    the abstractions. *)
+let env_elem_contains_loan (l : BorrowId.id) : env_elem -> bool =
+  let obj =
+    object
+      inherit [_] iter_env as super
+
+      method! visit_loan_content env lc =
+        match lc with
+        | VSharedLoan (lid, _) | VMutLoan lid ->
+            if lid = l then raise (FoundLoanId lid)
+            else super#visit_loan_content env lc
+    end
+  in
+  fun ee ->
+    try
+      obj#visit_env_elem () ee;
+      false
+    with FoundLoanId _ -> true
+
 (** Update a loan content.
 
     The loan is referred to by a borrow id.
@@ -663,10 +695,28 @@ let update_loan (span : Meta.span) (ek : exploration_kind) (l : BorrowId.id)
     r := true;
     nlc
   in
+  let contains_loan = env_elem_contains_loan l in
 
   let obj =
-    object
+    object (self)
       inherit [_] map_eval_ctx as super
+
+      (** Only the environment elements which contain the loan can change: we
+          keep the other ones (and the tail of the environment after the last
+          one which changed) as they are, rather than rebuilding them. This
+          matters because contexts are stored in the symbolic AST: rebuilding
+          the whole environment at every update makes the memory usage quadratic
+          in the size of the environment.
+
+          This doesn't change the result: the other methods of this visitor
+          return a copy of their input, except [visit_loan_content] on the loan
+          [l], and [env_elem_contains_loan] explores everything the visitor
+          explores (it doesn't take [ek] into account). *)
+      method! visit_env env (elems : env) : env =
+        map_keep_unchanged
+          (fun ee ->
+            if contains_loan ee then self#visit_env_elem env ee else ee)
+          elems
 
       method! visit_borrow_content env bc =
         match bc with

@@ -1241,6 +1241,11 @@ let open_binders fresh_fvar_id (span : Meta.span) (patl : tpat list) (e : texpr)
     object
       inherit [_] scoped_map_expr
 
+      (* Types can't contain term variables: we don't need to explore them.
+         Not exploring them is important for performance: the map visitor
+         would otherwise rebuild all the types of the expression. *)
+      method! visit_ty _ ty = ty
+
       method! visit_BVar scope (var : bvar) =
         if var.scope = scope then FVar (BVarId.Map.find var.id !m) else BVar var
     end
@@ -1272,6 +1277,9 @@ let close_binders_visitor (span : Meta.span) (patl : tpat list) =
   let visitor =
     object
       inherit [_] scoped_map_expr
+
+      (* Types can't contain term variables: see [open_binders]. *)
+      method! visit_ty _ ty = ty
 
       method! visit_FVar scope fid =
         match FVarId.Map.find_opt fid map with

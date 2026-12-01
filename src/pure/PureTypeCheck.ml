@@ -22,7 +22,13 @@ let get_adt_field_types (span : Meta.span)
       generics.types
   | TAdtId def_id ->
       (* "Regular" ADT *)
-      let def = TypeDeclId.Map.find def_id type_decls in
+      (* The declaration may be missing if it failed to translate *)
+      let def =
+        [%unwrap_with_span] span
+          (TypeDeclId.Map.find_opt def_id type_decls)
+          "Could not find the declaration of a type (it may have failed to \
+           translate)"
+      in
       type_decl_get_instantiated_fields_types def variant_id generics
   | TBuiltin aty -> (
       (* Builtin type *)

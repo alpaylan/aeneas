@@ -578,7 +578,7 @@ let mk_builtin_funs () : (pattern * Pure.builtin_fun_info) list =
            (fun ty -> "core::num::{" ^ ty ^ "}::checked_" ^ op)
            (fun ty -> StringUtils.capitalize_first_letter ty ^ ".checked_" ^ op)
            ~can_fail:false ())
-       [ "add"; "sub"; "mul"; "div"; "rem" ])
+       [ "add"; "sub"; "mul"; "div"; "rem"; "neg" ])
   (* From<INT, bool> *)
   @ mk_scalar_fun
       (fun ty ->
@@ -877,6 +877,21 @@ let mk_builtin_funs () : (pattern * Pure.builtin_fun_info) list =
                    (false, "rotate_right");
                  ])
              all_int_names)
+      (* Signed-only unary operations *)
+      @ List.filter_map
+          (fun int_name ->
+            if int_name.[0] = 'i' then
+              Some
+                (mk_fun
+                   ("core::num::{" ^ int_name ^ "}::signum")
+                   ~extract_name:
+                     (Some
+                        ("core.num."
+                        ^ StringUtils.capitalize_first_letter int_name
+                        ^ ".signum"))
+                   ~can_fail:false ())
+            else None)
+          all_int_names
       @ lean_builtin_funs)
 
 let builtin_funs : unit -> (pattern * Pure.builtin_fun_info) list =

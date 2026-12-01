@@ -1,0 +1,1 @@
+import CheckedNegSignum.Properties

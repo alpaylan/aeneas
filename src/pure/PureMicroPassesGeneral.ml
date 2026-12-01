@@ -3628,7 +3628,12 @@ let let_to_match (ctx : ctx) (def : fun_decl) =
       | 0 => ...
       | 1 => ...
           | _ => ...
-    ]} *)
+    ]}
+
+    In Lean, we do the same for the matches over the other signed integers if
+    one of the patterns is negative: a pattern like [(-2)#iscalar] doesn't
+    reduce to a bit-vector literal, and Lean fails to compile the match if it is
+    next to another literal pattern. *)
 let update_match_over_isize_usize_visitor (_ctx : ctx) (f : fun_decl) =
   let span = f.item_meta.span in
   object
@@ -3642,6 +3647,15 @@ let update_match_over_isize_usize_visitor (_ctx : ctx) (f : fun_decl) =
             match scrut.ty with
             | TLiteral (TInt Isize) -> Some (Signed Isize, TLiteral TPureInt)
             | TLiteral (TUInt Usize) -> Some (Unsigned Usize, TLiteral TPureNat)
+            | TLiteral (TInt ity)
+              when Config.backend () = Lean
+                   && List.exists
+                        (fun ({ pat; _ } : match_branch) ->
+                          match pat.pat with
+                          | PConstant (VScalar (SignedInteger (_, v))) ->
+                              Z.lt v Z.zero
+                          | _ -> false)
+                        branches -> Some (Signed ity, TLiteral TPureInt)
             | _ -> None
           in
           match int_ty with

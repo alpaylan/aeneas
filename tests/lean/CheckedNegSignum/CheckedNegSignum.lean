@@ -52,8 +52,8 @@ def test_i32_checked_neg : Result Unit := do
   let b ←
     match o with
     | none => ok false
-    | some i => match i with
-                | (-5)#iscalar => ok true
+    | some i => match i.val with
+                | -5 => ok true
                 | _ => ok false
   massert b
   let o1 ← i32_checked_neg (-5)#i32
@@ -68,8 +68,8 @@ def test_i32_checked_neg : Result Unit := do
   let b2 ←
     match o2 with
     | none => ok false
-    | some i => match i with
-                | (-2147483647)#iscalar => ok true
+    | some i => match i.val with
+                | -2147483647 => ok true
                 | _ => ok false
   massert b2
   let o3 ← i32_checked_neg core.num.I32.MIN

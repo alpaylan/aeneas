@@ -256,9 +256,9 @@ let apply_passes_to_def (ctx : ctx) (def : fun_decl) :
           let def' = pass ctx def in
           if collect then
             timings := (pass_name, Unix.gettimeofday () -. start) :: !timings;
-          let updated = string_of_bool (def' <> def) in
           [%ltrace
-            "After applying '" ^ pass_name ^ "'" ^ "(updated:" ^ updated
+            "After applying '" ^ pass_name ^ "'" ^ "(updated:"
+            ^ string_of_bool (def' <> def)
             ^ "):\n\n"
             ^ fun_decl_to_string ctx def'];
           def')

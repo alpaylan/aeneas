@@ -578,30 +578,40 @@ let eval_function_call_symbolic_inst (span : Meta.span) (func : fn_ptr)
 (** Helper: introduce a fresh symbolic value for a global.
 
     We return the value as well as its type with regions. Note that we currently
-    only support globals whose (instantiated) type doesn't contain regions,
-    except for static shared references. *)
+    only support globals whose (instantiated) type only contains the static
+    region. *)
 let eval_global_as_fresh_symbolic_value (span : Meta.span)
     (gref : global_decl_ref) (ctx : eval_ctx) :
     eval_ctx * tvalue * rty * (SA.expr -> SA.expr) =
   let generics = gref.generics in
   let global = ctx_lookup_global_decl span ctx gref.id in
+  (* Instantiate the type. The value of a global lives as long as the program:
+     we give the static region to its borrows (the types of the promoted
+     constants contain erased regions). We only support the instantiations
+     which don't introduce other regions. *)
+  let generics = Subst.generic_args_erase_regions generics in
+  let subst =
+    [%add_loc] Subst.make_subst_from_generics (Some span) global.generics
+      generics Self
+  in
+  let to_static =
+    object
+      inherit [_] map_ty
+
+      method! visit_region _ r =
+        match r with
+        | RErased | RVar (Free _) -> RStatic
+        | _ -> r
+    end
+  in
+  let ty =
+    Charon.Substitute.erase_regions_substitute_types subst
+      (to_static#visit_ty () global.ty)
+  in
+  [%cassert] span (ty_only_static_regions ty) "Unimplemented";
   (* The global might itself be a (static) reference - TODO: generalize *)
-  match global.ty with
-  | TRef (RStatic, _, RShared) ->
-      (* Instantiate the type  *)
-      let generics = Subst.generic_args_erase_regions generics in
-      let subst =
-        [%add_loc] Subst.make_subst_from_generics (Some span) global.generics
-          generics Self
-      in
-      let ty = Subst.erase_regions_substitute_types subst global.ty in
-      (* Decompose *)
-      let inner_ty =
-        match ty with
-        | TRef (_, ty, RShared) -> ty
-        | _ -> [%internal_error] span
-      in
-      [%cassert] span (ty_no_regions inner_ty) "Unimplemented";
+  match ty with
+  | TRef (RStatic, inner_ty, RShared) ->
       (* We introduce a borrow whose corresponding loan is in a region
          abstraction owning the static region, allowing the borrow to live as
          long as needed. *)
@@ -611,17 +621,8 @@ let eval_global_as_fresh_symbolic_value (span : Meta.span)
       let v = mk_tvalue_from_symbolic_value sval in
       let ctx, borrow = push_value_to_static_shared_loan span ctx v inner_ty in
       let cc = S.synthesize_global_eval gref sval in
-      (ctx, borrow, TRef (RStatic, inner_ty, RShared), cc)
+      (ctx, borrow, ty, cc)
   | _ ->
-      [%cassert] span (ty_no_regions global.ty) "Unimplemented";
-      (* Instantiate the type  *)
-      let generics = Subst.generic_args_erase_regions generics in
-      let subst =
-        [%add_loc] Subst.make_subst_from_generics (Some span) global.generics
-          generics Self
-      in
-      let ty = Subst.erase_regions_substitute_types subst global.ty in
-      [%cassert] span (ty_no_regions ty) "Unimplemented";
       let sval = mk_fresh_symbolic_value span ctx ty in
       (* The value may contain static borrows (hidden in ADTs, for instance
          [struct S(&'static u8)]): we need to project their loans *)

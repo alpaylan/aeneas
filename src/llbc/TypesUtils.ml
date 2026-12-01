@@ -573,6 +573,19 @@ let ty_no_regions (ty : ty) : bool =
     true
   with Found -> false
 
+(** Return [true] if the only regions of the type are the static region *)
+let ty_only_static_regions (ty : ty) : bool =
+  let visitor =
+    object
+      inherit [_] iter_ty
+      method! visit_region _ r = if r <> RStatic then raise Found
+    end
+  in
+  try
+    visitor#visit_ty () ty;
+    true
+  with Found -> false
+
 (** Return [true] if the type doesn't contain regions (including erased regions)
 *)
 let ty_has_regions (ty : ty) : bool =

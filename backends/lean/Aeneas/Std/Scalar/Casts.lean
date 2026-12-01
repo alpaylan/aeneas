@@ -102,6 +102,23 @@ end
 @[expose] def IScalar.cast_fromBool (ty : IScalarTy) (x : Bool) : IScalar ty :=
   if x then ⟨ 1#ty.numBits ⟩ else ⟨ 0#ty.numBits ⟩
 
+/-- `c as u8`, `c as u32`, etc.: we truncate the code point of the char. -/
+@[expose] def UScalar.cast_fromChar (ty : UScalarTy) (c : Char) : UScalar ty :=
+  ⟨ BitVec.ofNat ty.numBits c.toNat ⟩
+
+/-- `c as i8`, `c as i32`, etc.: we truncate the code point of the char. -/
+@[expose] def IScalar.cast_fromChar (ty : IScalarTy) (c : Char) : IScalar ty :=
+  ⟨ BitVec.ofNat ty.numBits c.toNat ⟩
+
+/-- `x as char`: Rust only allows this cast from `u8`. -/
+@[expose] def UScalar.cast_toChar (x : U8) : Char := Char.ofNat x.val
+
+#guard UScalar.cast_fromChar .U32 'a' = U32.ofNat 97
+#guard UScalar.cast_fromChar .U8 '\u0100' = U8.ofNat 0
+#guard IScalar.cast_fromChar .I8 '\u00ff' = I8.ofInt (-1)
+#guard IScalar.cast_fromChar .I64 '\u00ff' = I64.ofInt 255
+#guard UScalar.cast_toChar (U8.ofNat 255) = '\u00ff'
+
 /-!
 # Casts: Theorems
 -/
@@ -171,6 +188,18 @@ theorem IScalar.cast_fromBool_val_eq ty (b : Bool) :(IScalar.cast_fromBool ty b)
   cases this <;>
   rename_i h <;>
   rw [h] <;> simp
+
+@[simp]
+theorem UScalar.cast_fromChar_val_eq ty (c : Char) :
+  (UScalar.cast_fromChar ty c).val = c.toNat % 2^ty.numBits := by
+  simp only [cast_fromChar, val, BitVec.toNat_ofNat]
+
+@[simp]
+theorem UScalar.cast_toChar_toNat (x : U8) : (UScalar.cast_toChar x).toNat = x.val := by
+  have : x.val < 256 := by have := x.hBounds; simp_all [UScalarTy.numBits]
+  have hv : x.val.isValidChar := Or.inl (by omega)
+  simp only [cast_toChar, Char.ofNat, hv, ↓reduceDIte]
+  rfl
 
 @[scalar_tac UScalar.cast_fromBool ty b]
 theorem UScalar.cast_fromBool_bound_eq ty (b : Bool) : (UScalar.cast_fromBool ty b).val ≤ 1 := by

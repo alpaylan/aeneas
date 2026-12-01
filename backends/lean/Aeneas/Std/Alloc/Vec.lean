@@ -180,8 +180,7 @@ theorem Vec.push_spec {α : Type u} (v : Vec α) (x : α) (h : v.val.length < Us
 
 @[expose, rust_fun "alloc::vec::{alloc::vec::Vec<@T>}::insert" (keepParams := [true, false])]
 def Vec.insert {α : Type u} (v: Vec α) (i: Usize) (x: α) : Result (Vec α) :=
-  -- Rust only panics if `i > len`: inserting at `len` appends
-  if i.val ≤ v.length then
+  if i.val ≤ v.length then -- Rust only panics if `i > len`: inserting at `len` appends
     if h : v.length < Usize.max then
       ok (.from (v.val.insertIdx i x)
         (List.length_insertIdx_le_succ.trans (Nat.succ_le_of_lt h)))

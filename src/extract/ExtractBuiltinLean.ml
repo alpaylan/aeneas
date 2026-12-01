@@ -245,18 +245,28 @@ let lean_builtin_funs =
        @A>, @T>}::next"
       "alloc.vec.into_iter.IteratorIntoIter.next"
       ~keep_params:(Some [ true; false ]);
-    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 628 *)
+    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 654 *)
     mk_fun
       "alloc::vec::partial_eq::{core::cmp::PartialEq<alloc::vec::Vec<@T>, \
        alloc::vec::Vec<@U>>}::eq"
       "alloc.vec.partial_eq.PartialEqVec.eq"
       ~keep_params:(Some [ true; true; false; false ]);
-    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 638 *)
+    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 664 *)
     mk_fun
       "alloc::vec::partial_eq::{core::cmp::PartialEq<alloc::vec::Vec<@T>, \
        alloc::vec::Vec<@U>>}::ne"
       "alloc.vec.partial_eq.PartialEqVec.ne"
       ~keep_params:(Some [ true; true; false; false ]);
+    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 470 *)
+    mk_fun "alloc::vec::{alloc::vec::Vec<@T>}::as_mut_slice"
+      "alloc.vec.Vec.as_mut_slice"
+      ~keep_params:(Some [ true; false ])
+      ~can_fail:false;
+    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 458 *)
+    mk_fun "alloc::vec::{alloc::vec::Vec<@T>}::as_slice"
+      "alloc.vec.Vec.as_slice"
+      ~keep_params:(Some [ true; false ])
+      ~can_fail:false ~lift:false;
     (* file: "Aeneas/Std/Alloc/Vec.lean", line: 423 *)
     mk_fun "alloc::vec::{alloc::vec::Vec<@T>}::extend_from_slice"
       "alloc.vec.Vec.extend_from_slice"
@@ -278,27 +288,27 @@ let lean_builtin_funs =
     (* file: "Aeneas/Std/Alloc/Vec.lean", line: 166 *)
     mk_fun "alloc::vec::{alloc::vec::Vec<@T>}::push" "alloc.vec.Vec.push"
       ~keep_params:(Some [ true; false ]);
-    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 456 *)
+    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 482 *)
     mk_fun "alloc::vec::{alloc::vec::Vec<@T>}::resize" "alloc.vec.Vec.resize"
       ~keep_params:(Some [ true; false ]);
     (* file: "Aeneas/Std/Alloc/Vec.lean", line: 420 *)
     mk_fun "alloc::vec::{alloc::vec::Vec<@T>}::with_capacity"
       "alloc.vec.Vec.with_capacity" ~can_fail:false ~lift:false;
-    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 614 *)
+    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 640 *)
     mk_fun "alloc::vec::{core::clone::Clone<alloc::vec::Vec<@T>>}::clone"
       "alloc.vec.CloneVec.clone"
       ~keep_params:(Some [ true; false ])
       ~keep_trait_clauses:(Some [ true; false ]);
-    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 529 *)
+    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 555 *)
     mk_fun
       "alloc::vec::{core::convert::From<Box<[@T]>, alloc::vec::Vec<@T>>}::from"
       "alloc.vec.FromBoxSliceVec.from"
       ~keep_params:(Some [ true; false ]);
-    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 515 *)
+    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 541 *)
     mk_fun
       "alloc::vec::{core::convert::From<alloc::vec::Vec<@T>, [@T; @N]>}::from"
       "alloc.vec.FromVecArray.from";
-    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 659 *)
+    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 685 *)
     mk_fun "alloc::vec::{core::fmt::Debug<alloc::vec::Vec<@T>>}::fmt"
       "alloc.vec.DebugVec.fmt"
       ~keep_params:(Some [ true; false ]);
@@ -1604,7 +1614,7 @@ let lean_builtin_trait_impls =
     (* file: "Aeneas/Std/Alloc/Alloc.lean", line: 18 *)
     mk_trait_impl "core::clone::Clone<alloc::alloc::Global>"
       "core.clone.CloneGlobal";
-    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 621 *)
+    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 647 *)
     mk_trait_impl "core::clone::Clone<alloc::vec::Vec<@T>>"
       "core.clone.CloneallocvecVec"
       ~keep_params:(Some [ true; false ])
@@ -1620,7 +1630,7 @@ let lean_builtin_trait_impls =
     mk_trait_impl "core::cmp::PartialEq<Box<@T>, Box<@T>>"
       "core.cmp.PartialEqBox"
       ~keep_params:(Some [ true; false ]);
-    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 649 *)
+    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 675 *)
     mk_trait_impl
       "core::cmp::PartialEq<alloc::vec::Vec<@T>, alloc::vec::Vec<@U>>"
       "core.cmp.PartialEqVec"
@@ -1640,11 +1650,11 @@ let lean_builtin_trait_impls =
       "Array.Insts.CoreConvertAsRefSlice";
     (* file: "Aeneas/Std/Core/Convert.lean", line: 34 *)
     mk_trait_impl "core::convert::From<@Self, @Self>" "core.convert.FromSame";
-    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 537 *)
+    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 563 *)
     mk_trait_impl "core::convert::From<Box<[@T]>, alloc::vec::Vec<@T>>"
       "core.convert.FromBoxSliceVec"
       ~keep_params:(Some [ true; false ]);
-    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 521 *)
+    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 547 *)
     mk_trait_impl "core::convert::From<alloc::vec::Vec<@T>, [@T; @N]>"
       "core.convert.FromVecArray";
     (* file: "Aeneas/Std/Core/Convert.lean", line: 21 *)
@@ -1671,7 +1681,7 @@ let lean_builtin_trait_impls =
     mk_trait_impl "core::fmt::Debug<()>" "core.fmt.DebugUnit";
     (* file: "Aeneas/Std/Array/ArrayDebug.lean", line: 18 *)
     mk_trait_impl "core::fmt::Debug<[@T; @N]>" "Array.Insts.CoreFmtDebug";
-    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 670 *)
+    (* file: "Aeneas/Std/Alloc/Vec.lean", line: 696 *)
     mk_trait_impl "core::fmt::Debug<alloc::vec::Vec<@T>>" "core.fmt.DebugVec"
       ~keep_params:(Some [ true; false ]);
     (* file: "Aeneas/Std/Core/Fmt.lean", line: 183 *)

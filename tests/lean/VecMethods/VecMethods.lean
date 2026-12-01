@@ -21,13 +21,13 @@ set_option maxRecDepth 2048
 namespace vec_methods
 
 /-- [vec_methods::new_is_empty]:
-    Source: 'tests/src/vec-methods.rs', lines 10:0-13:1
+    Source: 'tests/src/vec-methods.rs', lines 13:0-16:1
     Visibility: public -/
 def new_is_empty : Result Bool := do
   alloc.vec.Vec.is_empty (alloc.vec.Vec.new Std.I32)
 
 /-- [vec_methods::test_new_is_empty]:
-    Source: 'tests/src/vec-methods.rs', lines 16:0-18:1
+    Source: 'tests/src/vec-methods.rs', lines 19:0-21:1
     Visibility: public -/
 def test_new_is_empty : Result Unit := do
   let b ← new_is_empty
@@ -37,14 +37,14 @@ def test_new_is_empty : Result Unit := do
 #guard (test_new_is_empty).reducesTo ()
 
 /-- [vec_methods::pushed_is_empty]:
-    Source: 'tests/src/vec-methods.rs', lines 20:0-24:1
+    Source: 'tests/src/vec-methods.rs', lines 23:0-27:1
     Visibility: public -/
 def pushed_is_empty : Result Bool := do
   let v ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.I32) 1#i32
   alloc.vec.Vec.is_empty v
 
 /-- [vec_methods::test_pushed_is_empty]:
-    Source: 'tests/src/vec-methods.rs', lines 27:0-29:1
+    Source: 'tests/src/vec-methods.rs', lines 30:0-32:1
     Visibility: public -/
 def test_pushed_is_empty : Result Unit := do
   let b ← pushed_is_empty
@@ -54,7 +54,7 @@ def test_pushed_is_empty : Result Unit := do
 #guard (test_pushed_is_empty).reducesTo ()
 
 /-- [vec_methods::first_or]:
-    Source: 'tests/src/vec-methods.rs', lines 32:0-38:1
+    Source: 'tests/src/vec-methods.rs', lines 35:0-41:1
     Visibility: public -/
 def first_or
   (v : alloc.vec.Vec Std.U32) (default : Std.U32) : Result Std.U32 := do
@@ -66,7 +66,7 @@ def first_or
       0#usize
 
 /-- [vec_methods::test_first_or]:
-    Source: 'tests/src/vec-methods.rs', lines 41:0-46:1
+    Source: 'tests/src/vec-methods.rs', lines 44:0-49:1
     Visibility: public -/
 def test_first_or : Result Unit := do
   let left_val ← first_or (alloc.vec.Vec.new Std.U32) 7#u32
@@ -77,5 +77,63 @@ def test_first_or : Result Unit := do
 
 /- Unit test for [vec_methods::test_first_or] -/
 #guard (test_first_or).reducesTo ()
+
+/-- [vec_methods::as_slice_len]:
+    Source: 'tests/src/vec-methods.rs', lines 52:0-54:1
+    Visibility: public -/
+def as_slice_len (v : alloc.vec.Vec Std.U32) : Result Std.Usize := do
+  let s := alloc.vec.Vec.as_slice v
+  ok (Slice.len s)
+
+/-- [vec_methods::as_slice_first]:
+    Source: 'tests/src/vec-methods.rs', lines 56:0-58:1
+    Visibility: public -/
+def as_slice_first (v : alloc.vec.Vec Std.U32) : Result Std.U32 := do
+  let s := alloc.vec.Vec.as_slice v
+  Slice.index_usize s 0#usize
+
+/-- [vec_methods::test_as_slice]:
+    Source: 'tests/src/vec-methods.rs', lines 61:0-67:1
+    Visibility: public -/
+def test_as_slice : Result Unit := do
+  let v ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U32) 1#u32
+  let v1 ← alloc.vec.Vec.push v 2#u32
+  let i ← as_slice_len v1
+  massert (i = 2#usize)
+  let i1 ← as_slice_first v1
+  massert (i1 = 1#u32)
+
+/- Unit test for [vec_methods::test_as_slice] -/
+#guard (test_as_slice).reducesTo ()
+
+/-- [vec_methods::as_mut_slice_set_first]:
+    Source: 'tests/src/vec-methods.rs', lines 70:0-72:1
+    Visibility: public -/
+def as_mut_slice_set_first
+  (v : alloc.vec.Vec Std.U32) (x : Std.U32) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  let (s, as_mut_slice_back) ← lift (alloc.vec.Vec.as_mut_slice v)
+  let s1 ← Slice.update s 0#usize x
+  ok (as_mut_slice_back s1)
+
+/-- [vec_methods::test_as_mut_slice]:
+    Source: 'tests/src/vec-methods.rs', lines 75:0-82:1
+    Visibility: public -/
+def test_as_mut_slice : Result Unit := do
+  let v ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U32) 1#u32
+  let v1 ← alloc.vec.Vec.push v 2#u32
+  let v2 ← as_mut_slice_set_first v1 5#u32
+  let i ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32) v2
+      0#usize
+  massert (i = 5#u32)
+  let i1 ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32) v2
+      1#usize
+  massert (i1 = 2#u32)
+
+/- Unit test for [vec_methods::test_as_mut_slice] -/
+#guard (test_as_mut_slice).reducesTo ()
 
 end vec_methods

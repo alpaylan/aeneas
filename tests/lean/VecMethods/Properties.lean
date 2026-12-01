@@ -5,7 +5,7 @@ public section
 
 open Aeneas Aeneas.Std Result
 
-/-! Proofs for `Vec::is_empty` examples. -/
+/-! Proofs for the `Vec::is_empty`, `Vec::as_slice` and `Vec::as_mut_slice` examples. -/
 
 namespace vec_methods
 
@@ -25,5 +25,26 @@ theorem first_or_spec (v : alloc.vec.Vec Std.U32) (d : Std.U32) :
   unfold first_or
   step*
   grind
+
+/-- `as_slice` has the length of the vector… -/
+theorem as_slice_len_spec (v : alloc.vec.Vec Std.U32) :
+    as_slice_len v ⦃ n => n.val = v.length ⦄ := by
+  unfold as_slice_len
+  step*
+
+/-- …and its elements. -/
+theorem as_slice_first_spec (v : alloc.vec.Vec Std.U32) (h : 0 < v.length) :
+    as_slice_first v ⦃ x => x = v.val[0]! ⦄ := by
+  unfold as_slice_first
+  step*
+  simp_all
+
+/-- A write through `as_mut_slice` updates the vector. -/
+theorem as_mut_slice_set_first_spec (v : alloc.vec.Vec Std.U32) (x : Std.U32)
+    (h : 0 < v.length) :
+    as_mut_slice_set_first v x ⦃ v' => v'.val = v.val.set 0 x ⦄ := by
+  unfold as_mut_slice_set_first
+  step*
+  simp_all
 
 end vec_methods

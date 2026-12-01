@@ -453,6 +453,32 @@ def core.ops.deref.DerefMutVec {T : Type _} :
   deref_mut v := ok (alloc.vec.Vec.deref_mut v)
 }
 
+/-- Model of `Vec::as_slice` (<https://doc.rust-lang.org/std/vec/struct.Vec.html#method.as_slice>):
+    the same as `deref`. -/
+@[expose, rust_fun "alloc::vec::{alloc::vec::Vec<@T>}::as_slice"
+           -canFail -lift (keepParams := [true, false])]
+def alloc.vec.Vec.as_slice {T : Type _} (v : alloc.vec.Vec T) : Slice T :=
+  alloc.vec.Vec.deref v
+
+@[simp, simp_lists_safe, grind =, agrind =]
+theorem alloc.vec.Vec.as_slice_val {T : Type _} (v : alloc.vec.Vec T) :
+    (alloc.vec.Vec.as_slice v).val = v.val := by
+  simp [alloc.vec.Vec.as_slice, alloc.vec.Vec.deref]
+
+/-- Model of `Vec::as_mut_slice` (<https://doc.rust-lang.org/std/vec/struct.Vec.html#method.as_mut_slice>):
+    the same as `deref_mut`. -/
+@[expose, rust_fun "alloc::vec::{alloc::vec::Vec<@T>}::as_mut_slice"
+           -canFail (keepParams := [true, false])]
+def alloc.vec.Vec.as_mut_slice {T : Type _} (v : alloc.vec.Vec T) :
+    (Slice T) × (Slice T → alloc.vec.Vec T) :=
+  alloc.vec.Vec.deref_mut v
+
+@[step]
+theorem alloc.vec.Vec.as_mut_slice.step_spec {T : Type _} (v : alloc.vec.Vec T) :
+    lift (alloc.vec.Vec.as_mut_slice v) ⦃ p =>
+      p.1.val = v.val ∧ ∀ s, (p.2 s).val = s.val ⦄ := by
+  simp [lift, alloc.vec.Vec.as_mut_slice, alloc.vec.Vec.deref_mut, Vec.val]
+
 @[expose, rust_fun "alloc::vec::{alloc::vec::Vec<@T>}::resize" (keepParams := [true,false])]
 def alloc.vec.Vec.resize {T : Type _} (cloneInst : core.clone.Clone T)
   (v : alloc.vec.Vec T) (new_len : Usize) (value : T) : Result (alloc.vec.Vec T) := do

@@ -976,10 +976,13 @@ let export_functions_group (fmt : Format.formatter) (config : gen_config)
     (* Extract the function definitions *)
     export_fun_decls_scc fmt config ctx decls;
 
-    (* Insert unit tests for functions marked with #[verify::test] *)
-    List.iter
-      (fun trans -> Extract.extract_unit_test_if_marked ctx fmt trans.f)
-      pure_ls)
+    (* Insert unit tests for functions marked with #[verify::test], in the
+       file which contains the function definitions (not in the types file
+       or the template of the opaque functions when we split the files) *)
+    if config.extract_fun_decls && config.extract_transparent then
+      List.iter
+        (fun trans -> Extract.extract_unit_test_if_marked ctx fmt trans.f)
+        pure_ls)
 
 (** Export a global declaration.
 

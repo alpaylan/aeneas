@@ -131,3 +131,4 @@ package «tests» {}
 @[default_target] lean_lib VecInsert
 @[default_target] lean_lib VecIter
 @[default_target] lean_lib VecMethods
+@[default_target] lean_lib VerifyTestSplitFiles

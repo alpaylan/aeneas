@@ -5,6 +5,7 @@
 
 Bitwise.v 
 BlanketImpl.v 
+CheckedNegExternal.v 
 Constants.v 
 Issue194RecursiveStructProjector.v 
 Issue270LoopList.v 

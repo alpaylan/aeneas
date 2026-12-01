@@ -578,7 +578,7 @@ let mk_builtin_funs () : (pattern * Pure.builtin_fun_info) list =
            (fun ty -> "core::num::{" ^ ty ^ "}::checked_" ^ op)
            (fun ty -> StringUtils.capitalize_first_letter ty ^ ".checked_" ^ op)
            ~can_fail:false ())
-       [ "add"; "sub"; "mul"; "div"; "rem"; "neg" ])
+       [ "add"; "sub"; "mul"; "div"; "rem" ])
   (* From<INT, bool> *)
   @ mk_scalar_fun
       (fun ty ->
@@ -877,6 +877,11 @@ let mk_builtin_funs () : (pattern * Pure.builtin_fun_info) list =
                    (false, "rotate_right");
                  ])
              all_int_names)
+      (* checked_neg: only the Lean library models it *)
+      @ mk_scalar_fun
+          (fun ty -> "core::num::{" ^ ty ^ "}::checked_neg")
+          (fun ty -> StringUtils.capitalize_first_letter ty ^ ".checked_neg")
+          ~can_fail:false ()
       (* Signed-only unary operations *)
       @ List.filter_map
           (fun int_name ->

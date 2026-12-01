@@ -17,6 +17,18 @@ type fun_and_loops = {
 type pure_fun_translation_no_loops = Pure.fun_decl
 type pure_fun_translation = fun_and_loops
 
+(** Lookup the declaration generated for a loop of a function: the loop itself
+    if [is_body] is [false], the auxiliary function for its body otherwise.
+
+    Remark: we can't use the loop id as an index in [bodies], because not all
+    the loops have an auxiliary function for their body (see
+    [PureMicroPassesLoops.decompose_loop_bodies]). *)
+let lookup_loop_decl (trans : fun_and_loops)
+    ((lp_id, is_body) : Pure.LoopId.id * bool) : Pure.fun_decl option =
+  List.find_opt
+    (fun (d : Pure.fun_decl) -> d.loop_id = Some (lp_id, is_body))
+    (if is_body then trans.bodies else trans.loops)
+
 let trans_ctx_to_fmt_env (ctx : trans_ctx) : Print.fmt_env =
   Print.Contexts.decls_ctx_to_fmt_env ctx
 

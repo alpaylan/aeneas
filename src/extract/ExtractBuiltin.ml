@@ -872,6 +872,7 @@ let mk_builtin_funs () : (pattern * Pure.builtin_fun_info) list =
                  [
                    (false, "saturating_add");
                    (false, "saturating_sub");
+                   (false, "saturating_mul");
                    (false, "wrapping_add");
                    (false, "wrapping_sub");
                    (false, "wrapping_mul");

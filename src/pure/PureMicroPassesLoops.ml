@@ -2132,7 +2132,15 @@ let reorder_loop_outputs (ctx : ctx) (def : fun_decl) =
           if not (List.for_all Option.is_some arg_to_index) then None
           else
             let arg_to_index = List.map Option.get arg_to_index in
-            if List.for_all (fun (i, i') -> i = i') arg_to_index then
+            (* Check that the arguments are a permutation of the variables
+               bound by the let: a variable may appear several times, for
+               instance in [let x <- loop ...; ok (x, x)]. *)
+            let is_permutation =
+              List.sort compare (List.map snd arg_to_index)
+              = List.init (List.length patl_fvars) (fun i -> i)
+            in
+            if not is_permutation then None
+            else if List.for_all (fun (i, i') -> i = i') arg_to_index then
               (* Order is the same: no need to reorder *)
               None
             else

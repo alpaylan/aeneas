@@ -2053,6 +2053,12 @@ class virtual ['self] open_close_all_visitor =
     method virtual get_bvar : 'env ref -> bvar -> fvar_id option
     method virtual get_fvar : 'env ref -> fvar_id -> bvar option
 
+    (* Types can't contain term variables: we don't need to explore them. Not
+       exploring them is important for performance: the map visitor would
+       otherwise rebuild all the types of the body, and we open and close all
+       the binders of a function body in many micro-passes. *)
+    method! visit_ty _ ty = ty
+
     method! visit_POpen env v mp =
       let _ = self#push_fvar env v in
       let { basename; ty; id = _ } = v in

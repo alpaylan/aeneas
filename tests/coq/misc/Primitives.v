@@ -256,7 +256,12 @@ Definition scalar_div {ty} (x y: scalar ty) : result (scalar ty) :=
   if to_Z y =? 0 then Fail_ Failure else
   mk_scalar ty (to_Z x / to_Z y).
 
-Definition scalar_rem {ty} (x y: scalar ty) : result (scalar ty) := mk_scalar ty (Z.rem (to_Z x) (to_Z y)).
+(* Like the division, the remainder fails on zero and on `MIN % -1` (Rust panics),
+   even though `Z.rem x 0 = x` and `Z.rem MIN (-1) = 0` are in bounds. *)
+Definition scalar_rem {ty} (x y: scalar ty) : result (scalar ty) :=
+  if to_Z y =? 0 then Fail_ Failure else
+  if andb (to_Z x =? scalar_min ty) (to_Z y =? -1) then Fail_ Failure else
+  mk_scalar ty (Z.rem (to_Z x) (to_Z y)).
   
 Definition scalar_neg {ty} (x: scalar ty) : result (scalar ty) := mk_scalar ty (-(to_Z x)).
 

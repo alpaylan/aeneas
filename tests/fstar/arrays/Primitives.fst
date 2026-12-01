@@ -165,8 +165,10 @@ let _ = assert_norm(int_rem (-1) 2 = -1)
 let _ = assert_norm(int_rem 1 (-2) = 1)
 let _ = assert_norm(int_rem (-1) (-2) = -1)
 
+/// Like the division, the remainder fails on `MIN % -1` (Rust panics), even though
+/// the result (`0`) is in bounds.
 let scalar_rem (#ty : scalar_ty) (x : scalar ty) (y : scalar ty) : result (scalar ty) =
-  if y <> 0 then mk_scalar ty (int_rem x y) else Fail Failure
+  if y <> 0 && not (x = scalar_min ty && y = -1) then mk_scalar ty (int_rem x y) else Fail Failure
 
 let scalar_add (#ty : scalar_ty) (x : scalar ty) (y : scalar ty) : result (scalar ty) =
   mk_scalar ty (x + y)

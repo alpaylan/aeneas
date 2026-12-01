@@ -620,6 +620,11 @@ type extraction_ctx = {
       (** Set to true if at some point we extract a definition which is opaque,
           meaning we generate an axiom. If yes, and in case the user does not
           use the option [-split-files] we suggest it to the user. *)
+  captured_lean_prelude_types : StringSet.t;
+      (** For Lean: the types of the Lean prelude ([Bool], [Char]) which a
+          definition of the crate may capture, and that we thus print as
+          [_root_.Bool], [_root_.Char]: see
+          {!ctx_compute_captured_lean_prelude_types}. *)
 }
 
 let extraction_ctx_to_fmt_env (ctx : extraction_ctx) : PrintPure.fmt_env =
@@ -813,6 +818,31 @@ let ctx_get_raw (span : Meta.span option) (id : id) (ctx : extraction_ctx) :
 let ctx_get ?(qualified : bool = false) (span : Meta.span option) (id : id)
     (ctx : extraction_ctx) : string =
   escape_name ~qualified (ctx_get_raw span id ctx)
+
+(** For Lean: compute {!field:extraction_ctx.captured_lean_prelude_types}.
+
+    In the body of a declaration named [A.f], Lean resolves [Char] to [A.Char]
+    if it exists, before looking for the [Char] of the prelude. For instance:
+    {[
+      inductive Token where
+      | Char : Char → Token
+
+      def Token.get (self : Token) : Result (Option Char) := ... -- Token.Char
+    ]}
+    We are conservative: we qualify the type everywhere if a definition of the
+    crate has a name of the shape [_.Char]. *)
+let ctx_compute_captured_lean_prelude_types (ctx : extraction_ctx) :
+    extraction_ctx =
+  let prelude_types = [ bool_name (); char_name () ] in
+  let is_captured (ty : string) : bool =
+    StringSet.exists
+      (fun name -> String.ends_with ~suffix:("." ^ ty) name)
+      ctx.names_maps.names_map.names_set
+  in
+  let captured =
+    if backend () = Lean then List.filter is_captured prelude_types else []
+  in
+  { ctx with captured_lean_prelude_types = StringSet.of_list captured }
 
 let ctx_get_global (span : Meta.span) (id : A.GlobalDeclId.id)
     (ctx : extraction_ctx) : string =

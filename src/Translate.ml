@@ -1555,6 +1555,7 @@ let extract_translated_crate (filename : string) (dest_dir : string)
       trait_impls_filter_type_args_map = Pure.TraitImplId.TreeMap.empty;
       trait_impls_filter_trait_clauses_map = Pure.TraitImplId.TreeMap.empty;
       extracted_opaque;
+      captured_lean_prelude_types = Collections.StringSet.empty;
     }
   in
   (* Initialize EmitJson. *)
@@ -1713,6 +1714,7 @@ let extract_translated_crate (filename : string) (dest_dir : string)
           ctx)
       ctx trans_trait_impls
   in
+  let ctx = ExtractBase.ctx_compute_captured_lean_prelude_types ctx in
 
   let module_delimiter =
     match Config.backend () with

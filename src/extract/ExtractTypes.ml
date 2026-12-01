@@ -290,11 +290,15 @@ let extract_const_generic (span : Meta.span) (ctx : extraction_ctx)
       let s = ctx_get_const_generic_var span origin id ctx in
       F.pp_print_string fmt s
 
-let extract_literal_type (_ctx : extraction_ctx) (fmt : F.formatter)
+let extract_literal_type (ctx : extraction_ctx) (fmt : F.formatter)
     (ty : literal_type) : unit =
+  let prelude_type (name : string) : string =
+    if StringSet.mem name ctx.captured_lean_prelude_types then "_root_." ^ name
+    else name
+  in
   match ty with
-  | TBool -> F.pp_print_string fmt (bool_name ())
-  | TChar -> F.pp_print_string fmt (char_name ())
+  | TBool -> F.pp_print_string fmt (prelude_type (bool_name ()))
+  | TChar -> F.pp_print_string fmt (prelude_type (char_name ()))
   | TInt int_ty ->
       let prefix = if backend () = Lean then "Std." else "" in
       F.pp_print_string fmt (prefix ^ int_name (Signed int_ty))

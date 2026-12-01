@@ -554,6 +554,10 @@ let lookup_loan_opt (span : Meta.span) (ek : exploration_kind) (l : BorrowId.id)
     object
       inherit [_] iter_eval_ctx as super
 
+      (* Types can't contain borrows or loans: we don't explore them (we do
+         the same in the lookup and update functions below) *)
+      method! visit_ty _ _ = ()
+
       method! visit_borrow_content env bc =
         match bc with
         | VSharedBorrow (bid, sid) ->
@@ -665,6 +669,7 @@ let env_elem_contains_loan (l : BorrowId.id) : env_elem -> bool =
   let obj =
     object
       inherit [_] iter_env as super
+      method! visit_ty _ _ = ()
 
       method! visit_loan_content env lc =
         match lc with
@@ -700,6 +705,7 @@ let update_loan (span : Meta.span) (ek : exploration_kind) (l : BorrowId.id)
   let obj =
     object (self)
       inherit [_] map_eval_ctx as super
+      method! visit_ty _ ty = ty
 
       (** Only the environment elements which contain the loan can change: we
           keep the other ones (and the tail of the environment after the last
@@ -779,6 +785,7 @@ let update_aloan (span : Meta.span) (ek : exploration_kind) (l : BorrowId.id)
   let obj =
     object
       inherit [_] map_eval_ctx as super
+      method! visit_ty _ ty = ty
 
       method! visit_aloan_content env lc =
         match lc with
@@ -816,6 +823,7 @@ let lookup_borrow_opt (span : Meta.span) (ek : exploration_kind)
   let obj =
     object
       inherit [_] iter_eval_ctx as super
+      method! visit_ty _ _ = ()
 
       method! visit_borrow_content env bc =
         match bc with
@@ -898,6 +906,7 @@ let lookup_eborrow_opt (span : Meta.span) (ek : exploration_kind)
   let obj =
     object
       inherit [_] iter_eval_ctx as super
+      method! visit_ty _ _ = ()
 
       method! visit_eborrow_content env bc =
         match bc with
@@ -937,6 +946,7 @@ let lookup_shared_reserved_borrows (l : loan_id) (ctx : eval_ctx) :
   let obj =
     object
       inherit [_] iter_eval_ctx
+      method! visit_ty _ _ = ()
 
       method! visit_VSharedBorrow _ l' uid =
         (* Check the borrow id *)
@@ -974,6 +984,7 @@ let update_borrow (span : Meta.span) (ek : exploration_kind)
   let obj =
     object
       inherit [_] map_eval_ctx as super
+      method! visit_ty _ ty = ty
 
       method! visit_borrow_content env bc =
         match bc with
@@ -1041,6 +1052,7 @@ let update_aborrow (span : Meta.span) (ek : exploration_kind)
   let obj =
     object
       inherit [_] map_eval_ctx as super
+      method! visit_ty _ ty = ty
 
       method! visit_ABorrow env bc =
         match bc with

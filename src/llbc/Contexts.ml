@@ -200,13 +200,16 @@ let env_lookup_var (span : Meta.span) (env : env) (vid : LocalId.id) :
   (* We take care to stop at the end of current frame: different variables
      in different frames can have the same id!
   *)
+  (* We compare the ids as integers: the polymorphic equality on the (abstract)
+     type of ids is a call to the runtime, and we do it for every variable *)
+  let vid_int = LocalId.to_int vid in
   let rec lookup env =
     match env with
     | [] ->
         raise
           (Invalid_argument ("Variable not found: " ^ LocalId.to_string vid))
     | EBinding (BVar var, v) :: env' ->
-        if var.index = vid then (var, v) else lookup env'
+        if LocalId.to_int var.index = vid_int then (var, v) else lookup env'
     | (EBinding (BDummy _, _) | EAbs _) :: env' -> lookup env'
     | EFrame :: _ -> [%craise] span "End of frame"
   in
@@ -274,11 +277,14 @@ let env_update_var_value (span : Meta.span) (env : env) (vid : LocalId.id)
   (* We take care to stop at the end of current frame: different variables
      in different frames can have the same id!
   *)
+  (* We compare the ids as integers (see [env_lookup_var]) *)
+  let vid_int = LocalId.to_int vid in
   let rec update env =
     match env with
     | [] -> [%craise] span "Unexpected"
     | (EBinding ((BVar b as var), _) as ee) :: env' ->
-        if b.index = vid then EBinding (var, nv) :: env' else ee :: update env'
+        if LocalId.to_int b.index = vid_int then EBinding (var, nv) :: env'
+        else ee :: update env'
     | ((EBinding (BDummy _, _) | EAbs _) as ee) :: env' -> ee :: update env'
     | EFrame :: _ -> [%craise] span "End of frame"
   in

@@ -1629,11 +1629,14 @@ let decompose_mplace_to_local (p : mplace) :
   in
   decompose [] p
 
+(* Remark: the helpers below only look at the term variables. Types can't
+   contain term variables, so we don't explore them. *)
 let tpats_get_fvars (x : tpat list) : FVarId.Set.t =
   let vars = ref FVarId.Set.empty in
   let visitor =
     object
       inherit [_] iter_expr
+      method! visit_ty _ _ = ()
       method! visit_fvar_id _ var_id = vars := FVarId.Set.add var_id !vars
     end
   in
@@ -1647,6 +1650,7 @@ let texpr_get_fvars (e : texpr) : FVarId.Set.t =
   let visitor =
     object
       inherit [_] iter_expr
+      method! visit_ty _ _ = ()
       method! visit_fvar_id _ var_id = vars := FVarId.Set.add var_id !vars
     end
   in
@@ -1658,6 +1662,7 @@ let texpr_get_bound_fvars (e : texpr) : FVarId.Set.t =
   let visitor =
     object
       inherit [_] iter_expr
+      method! visit_ty _ _ = ()
       method! visit_POpen _ fv _ = vars := FVarId.Set.add fv.id !vars
     end
   in
@@ -1669,6 +1674,7 @@ let loop_body_get_bound_fvars (e : loop_body) : FVarId.Set.t =
   let visitor =
     object
       inherit [_] iter_expr
+      method! visit_ty _ _ = ()
       method! visit_POpen _ fv _ = vars := FVarId.Set.add fv.id !vars
     end
   in
@@ -1679,6 +1685,7 @@ let texpr_has_fvars (e : texpr) : bool =
   let visitor =
     object
       inherit [_] iter_expr
+      method! visit_ty _ _ = ()
       method! visit_fvar_id _ _ = raise Utils.Found
     end
   in
@@ -1691,6 +1698,7 @@ let texpr_has_bvars (e : texpr) : bool =
   let visitor =
     object
       inherit [_] iter_expr
+      method! visit_ty _ _ = ()
       method! visit_bvar_id _ _ = raise Utils.Found
     end
   in

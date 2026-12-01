@@ -1718,6 +1718,7 @@ let extract_translated_crate (filename : string) (dest_dir : string)
       ctx trans_trait_impls
   in
   let ctx = ExtractBase.ctx_compute_captured_lean_prelude_types ctx in
+  let ctx = ExtractBase.ctx_reserve_lean_name_prefixes ctx in
 
   let module_delimiter =
     match Config.backend () with

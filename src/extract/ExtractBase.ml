@@ -2280,6 +2280,30 @@ let ctx_reserve_names (names : string list) (ctx : extraction_ctx) :
   let names_map = { names_map with names_set } in
   { ctx with names_maps = { ctx.names_maps with names_map } }
 
+(** For Lean: reserve the first components of the qualified names of the
+    definitions, so that the local variables don't use them.
+
+    In Lean, if a local variable [span] is in scope, then [span.days] is
+    resolved as the field notation [span.days] on the variable rather than as
+    the definition [span.days] (for instance, the function [days] of the Rust
+    module [span]). For instance, we generate:
+    {[
+      def total (span1 : span.Span) : Result Std.I32 := do
+        span.days span1
+    ]} *)
+let ctx_reserve_lean_name_prefixes (ctx : extraction_ctx) : extraction_ctx =
+  if backend () <> Lean then ctx
+  else
+    let prefixes =
+      StringSet.fold
+        (fun name prefixes ->
+          match String.index_opt name '.' with
+          | Some i when i > 0 -> StringSet.add (String.sub name 0 i) prefixes
+          | _ -> prefixes)
+        ctx.names_maps.names_map.names_set StringSet.empty
+    in
+    ctx_reserve_names (StringSet.elements prefixes) ctx
+
 let ctx_add_adt_projector_names (decl_name : string) (field_names : string list)
     (ctx : extraction_ctx) : extraction_ctx =
   let names_maps = ctx.names_maps in

@@ -548,14 +548,18 @@ let mk_builtin_funs () : (pattern * Pure.builtin_fun_info) list =
       funs
   in
   let mk_scalar_fun (rust_name : string -> string)
-      (extract_name : string -> string) ?(can_fail = true) () :
-      (pattern * Pure.builtin_fun_info) list =
+      (extract_name : string -> string) ?(can_fail = true)
+      ?(int_names = all_int_names) () : (pattern * Pure.builtin_fun_info) list =
     List.map
       (fun ty ->
         mk_fun (rust_name ty)
           ~extract_name:(Some (extract_name ty))
           ~can_fail ())
-      all_int_names
+      int_names
+  in
+  (* The integer types whose size doesn't depend on the platform *)
+  let fixed_width_int_names =
+    List.filter (fun ty -> ty <> "usize" && ty <> "isize") all_int_names
   in
   let mk_scalar_funs (rust_name : string -> string -> string)
       (extract_name : string -> string -> string) (funs : (bool * string) list)
@@ -608,30 +612,32 @@ let mk_builtin_funs () : (pattern * Pure.builtin_fun_info) list =
       (fun ty ->
         "core.num." ^ StringUtils.capitalize_first_letter ty ^ ".leading_zeros")
       ~can_fail:false ()
-  (* to_le_bytes *)
+  (* to_le_bytes, etc.: the library only defines them for the fixed-width
+     integer types (the size of the array depends on the platform for [usize]
+     and [isize]) *)
   @ mk_scalar_fun
       (fun ty -> "core::num::{" ^ ty ^ "}::to_le_bytes")
       (fun ty ->
         "core.num." ^ StringUtils.capitalize_first_letter ty ^ ".to_le_bytes")
-      ~can_fail:false ()
+      ~can_fail:false ~int_names:fixed_width_int_names ()
   (* to_be_bytes *)
   @ mk_scalar_fun
       (fun ty -> "core::num::{" ^ ty ^ "}::to_be_bytes")
       (fun ty ->
         "core.num." ^ StringUtils.capitalize_first_letter ty ^ ".to_be_bytes")
-      ~can_fail:false ()
+      ~can_fail:false ~int_names:fixed_width_int_names ()
   (* from_le_bytes *)
   @ mk_scalar_fun
       (fun ty -> "core::num::{" ^ ty ^ "}::from_le_bytes")
       (fun ty ->
         "core.num." ^ StringUtils.capitalize_first_letter ty ^ ".from_le_bytes")
-      ~can_fail:false ()
+      ~can_fail:false ~int_names:fixed_width_int_names ()
   (* from_be_bytes *)
   @ mk_scalar_fun
       (fun ty -> "core::num::{" ^ ty ^ "}::from_be_bytes")
       (fun ty ->
         "core.num." ^ StringUtils.capitalize_first_letter ty ^ ".from_be_bytes")
-      ~can_fail:false ()
+      ~can_fail:false ~int_names:fixed_width_int_names ()
   (* Box::new is erased together with the builtin Box type. *)
   @ [
       mk_fun "alloc::boxed::{Box<@T>}::new"

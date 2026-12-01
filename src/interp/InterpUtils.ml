@@ -875,6 +875,9 @@ let ctx_get_shared_loans_to_values (ctx : eval_ctx) : tvalue BorrowId.Map.t =
     object
       inherit [_] iter_eval_ctx as super
 
+      (* Types can't contain loans *)
+      method! visit_ty _ _ = ()
+
       method! visit_VSharedLoan env bid sv =
         shared_loans_to_values :=
           BorrowId.Map.add bid sv !shared_loans_to_values;

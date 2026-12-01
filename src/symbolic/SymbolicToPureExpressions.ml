@@ -105,6 +105,9 @@ let eval_ctx_to_symbolic_assignments_info (ctx : bs_ctx) (ectx : C.eval_ctx) :
     object (self)
       inherit [_] C.iter_eval_ctx
 
+      (* Types can't contain values *)
+      method! visit_ty _ _ = ()
+
       method! visit_env_elem _ ee =
         match ee with
         | EBinding (BVar { index = _; name = Some name }, v) ->

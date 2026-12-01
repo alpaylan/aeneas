@@ -2033,6 +2033,9 @@ let simplify_aggregates_unchanged_fields_visitor (ctx : ctx) (def : fun_decl) =
       object
         inherit [_] map_expr as super
 
+        (* Types can't contain expressions: there is nothing to expand there *)
+        method! visit_ty _ ty = ty
+
         method! visit_expr env e =
           match get_expand e simp_env with
           | None -> super#visit_expr env e

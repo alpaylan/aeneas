@@ -2476,12 +2476,13 @@ let reorder_loans_borrows_in_fresh_abs (span : Meta.span) (allow_markers : bool)
         'a. ('a -> 'a -> int) -> 'a * tavalue -> 'a * tavalue -> int =
      fun compare_id x y ->
       let fst = compare_id (fst x) (fst y) in
-      [%cassert] span (fst <> 0)
-        ("Unexpected: can't compare: '"
-        ^ tavalue_to_string ctx (snd x)
-        ^ "' with '"
-        ^ tavalue_to_string ctx (snd y)
-        ^ "'");
+      [%classert] span (fst <> 0)
+        (lazy
+          ("Unexpected: can't compare: '"
+          ^ tavalue_to_string ctx (snd x)
+          ^ "' with '"
+          ^ tavalue_to_string ctx (snd y)
+          ^ "'"));
       fst
     in
     (* We use ordered maps to reorder the borrows and loans *)

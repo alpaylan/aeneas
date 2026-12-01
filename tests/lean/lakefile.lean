@@ -126,6 +126,7 @@ package «tests» {}
 @[default_target] lean_lib TargetFeatures
 @[default_target] lean_lib Traits
 @[default_target] lean_lib Tutorial
+@[default_target] lean_lib UbDivRem
 @[default_target] lean_lib UintDivOps
 @[default_target] lean_lib UsizeBytes
 @[default_target] lean_lib Vec

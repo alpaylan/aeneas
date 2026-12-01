@@ -1056,6 +1056,24 @@ let eval_binary_op_concrete_compute (span : Meta.span) (binop : binop)
         | _ ->
             [%craise] span ("Invalid inputs for binop: " ^ binop_to_string binop)
       end
+    | VLiteral (VChar c1), VLiteral (VChar c2) -> begin
+        (* Chars only support the comparison operations (they are ordered by
+           their code point) *)
+        let c = Uchar.compare c1 c2 in
+        match binop with
+        | Lt | Le | Ge | Gt ->
+            let b =
+              match binop with
+              | Lt -> c < 0
+              | Le -> c <= 0
+              | Ge -> c >= 0
+              | Gt -> c > 0
+              | _ -> [%craise] span "Unreachable"
+            in
+            Ok ({ value = VLiteral (VBool b); ty = TScalar TBool } : tvalue)
+        | _ ->
+            [%craise] span ("Invalid inputs for binop: " ^ binop_to_string binop)
+      end
     | VLiteral (VScalar sv1), VLiteral (VScalar sv2) -> begin
         let sv1_value, sv2_value = (get_val sv1, get_val sv2) in
         let sv1_int_ty, sv2_int_ty = (get_ty sv1, get_ty sv2) in
@@ -1169,6 +1187,9 @@ let eval_binary_op_symbolic (config : config) (span : Meta.span) (binop : binop)
       | TScalar TBool, TScalar TBool
         when binop = Lt || binop = Le || binop = Ge || binop = Gt
              || binop = BitAnd || binop = BitOr || binop = BitXor ->
+          TScalar TBool
+      | TScalar TChar, TScalar TChar
+        when binop = Lt || binop = Le || binop = Ge || binop = Gt ->
           TScalar TBool
       | TScalar lty1, TScalar lty2
         when scalar_type_is_integer lty1 && scalar_type_is_integer lty2 -> (

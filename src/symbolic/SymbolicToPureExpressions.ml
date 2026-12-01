@@ -666,11 +666,15 @@ and translate_function_call_aux (call : S.call) (e : S.expr) (ctx : bs_ctx) :
               [%sanity_check] ctx.span (int_ty0 = int_ty1);
               int_ty0
             in
-            (* The comparison operations accept both integers and booleans *)
+            (* The comparison operations accept integers, booleans and chars
+               (only the Lean library has an order on chars) *)
             let get_single_lit_ty () =
               let lit_ty0 = ty_as_literal ctx.span arg0.ty in
               let lit_ty1 = ty_as_literal ctx.span arg1.ty in
               [%sanity_check] ctx.span (lit_ty0 = lit_ty1);
+              [%cassert] ctx.span
+                (lit_ty0 <> TChar || Config.backend () = Lean)
+                "Comparisons of chars are only supported by the Lean backend";
               lit_ty0
             in
             let binop =

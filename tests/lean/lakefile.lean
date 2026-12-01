@@ -27,6 +27,7 @@ package «tests» {}
 @[default_target] lean_lib BuiltinAuto
 @[default_target] lean_lib CastSigned
 @[default_target] lean_lib CharCasts
+@[default_target] lean_lib CharCmp
 @[default_target] lean_lib CheckedNegSignum
 @[default_target] lean_lib ChunksExact
 @[default_target] lean_lib Closures

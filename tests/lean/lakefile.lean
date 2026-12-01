@@ -90,10 +90,10 @@ package «tests» {}
 @[default_target] lean_lib LeanKeywordsClash
 @[default_target] lean_lib LeanPreludeTypesCapture
 @[default_target] lean_lib ListBorrows
-@[default_target] lean_lib Loops
-@[default_target] lean_lib LoopsAdts
 @[default_target] lean_lib LoopBodyAlwaysBreaks
 @[default_target] lean_lib LoopMutArgReturned
+@[default_target] lean_lib Loops
+@[default_target] lean_lib LoopsAdts
 @[default_target] lean_lib LoopSharedBorrowProj
 @[default_target] lean_lib LoopSharedLoanInJoin
 @[default_target] lean_lib LoopsIssues
@@ -123,8 +123,8 @@ package «tests» {}
 @[default_target] lean_lib RustBorrowCheckIssues
 @[default_target] lean_lib ScalarAbs
 @[default_target] lean_lib ScalarRemEuclid
-@[default_target] lean_lib ScalarSaturatingMul
 @[default_target] lean_lib Scalars
+@[default_target] lean_lib ScalarSaturatingMul
 @[default_target] lean_lib SignedRem
 @[default_target] lean_lib Slices
 @[default_target] lean_lib Static

@@ -195,4 +195,70 @@ theorem core.num.«%S».saturating_abs_val_eq (x : «%S») :
   (core.num.«%S».saturating_abs x).val = Min.min (IScalar.max IScalarTy.«%S») |x.val| :=
   IScalar.saturating_abs_val_eq x
 
+/-! ## `{i8,i16,...}::unsigned_abs`
+
+Model of <https://doc.rust-lang.org/std/primitive.i32.html#method.unsigned_abs>: the absolute
+value, as an unsigned integer of the same size. It never overflows (`MIN.unsigned_abs()` is
+`2^(n-1)`). The definitions are those of upstream PR #1553 (Cezar Andrici), plus `isize`. -/
+
+@[expose, rust_fun "core::num::{i8}::unsigned_abs" -canFail]
+def core.num.I8.unsigned_abs (x : I8) : U8 := ⟨ BitVec.ofNat _ x.val.natAbs ⟩
+
+@[expose, rust_fun "core::num::{i16}::unsigned_abs" -canFail]
+def core.num.I16.unsigned_abs (x : I16) : U16 := ⟨ BitVec.ofNat _ x.val.natAbs ⟩
+
+@[expose, rust_fun "core::num::{i32}::unsigned_abs" -canFail]
+def core.num.I32.unsigned_abs (x : I32) : U32 := ⟨ BitVec.ofNat _ x.val.natAbs ⟩
+
+@[expose, rust_fun "core::num::{i64}::unsigned_abs" -canFail]
+def core.num.I64.unsigned_abs (x : I64) : U64 := ⟨ BitVec.ofNat _ x.val.natAbs ⟩
+
+@[expose, rust_fun "core::num::{i128}::unsigned_abs" -canFail]
+def core.num.I128.unsigned_abs (x : I128) : U128 := ⟨ BitVec.ofNat _ x.val.natAbs ⟩
+
+@[expose, rust_fun "core::num::{isize}::unsigned_abs" -canFail]
+def core.num.Isize.unsigned_abs (x : Isize) : Usize := ⟨ BitVec.ofNat _ x.val.natAbs ⟩
+
+theorem IScalar.natAbs_lt {ty : IScalarTy} (x : IScalar ty) : x.val.natAbs < 2^ty.numBits := by
+  have := x.hBounds
+  have : (2 : Int)^ty.numBits = 2 * 2^(ty.numBits - 1) := by
+    have := ty.numBits_nonzero
+    rw [← Int.pow_succ']; congr 1; omega
+  have : (0 : Int) < 2^(ty.numBits - 1) := by simp
+  zify
+  rw [abs_lt]
+  omega
+
+/-! `unsigned_abs` is the absolute value (as a natural number). -/
+
+@[simp, step_pure core.num.I8.unsigned_abs x]
+theorem core.num.I8.unsigned_abs_val_eq (x : I8) :
+  (core.num.I8.unsigned_abs x).val = x.val.natAbs :=
+  Nat.mod_eq_of_lt (IScalar.natAbs_lt x)
+
+@[simp, step_pure core.num.I16.unsigned_abs x]
+theorem core.num.I16.unsigned_abs_val_eq (x : I16) :
+  (core.num.I16.unsigned_abs x).val = x.val.natAbs :=
+  Nat.mod_eq_of_lt (IScalar.natAbs_lt x)
+
+@[simp, step_pure core.num.I32.unsigned_abs x]
+theorem core.num.I32.unsigned_abs_val_eq (x : I32) :
+  (core.num.I32.unsigned_abs x).val = x.val.natAbs :=
+  Nat.mod_eq_of_lt (IScalar.natAbs_lt x)
+
+@[simp, step_pure core.num.I64.unsigned_abs x]
+theorem core.num.I64.unsigned_abs_val_eq (x : I64) :
+  (core.num.I64.unsigned_abs x).val = x.val.natAbs :=
+  Nat.mod_eq_of_lt (IScalar.natAbs_lt x)
+
+@[simp, step_pure core.num.I128.unsigned_abs x]
+theorem core.num.I128.unsigned_abs_val_eq (x : I128) :
+  (core.num.I128.unsigned_abs x).val = x.val.natAbs :=
+  Nat.mod_eq_of_lt (IScalar.natAbs_lt x)
+
+@[simp, step_pure core.num.Isize.unsigned_abs x]
+theorem core.num.Isize.unsigned_abs_val_eq (x : Isize) :
+  (core.num.Isize.unsigned_abs x).val = x.val.natAbs :=
+  Nat.mod_eq_of_lt (IScalar.natAbs_lt x)
+
 end Aeneas.Std

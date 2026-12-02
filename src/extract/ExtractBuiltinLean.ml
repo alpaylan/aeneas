@@ -933,6 +933,9 @@ let lean_builtin_funs =
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 126 *)
     mk_fun "core::num::{i128}::saturating_abs" "core.num.I128.saturating_abs"
       ~can_fail:false;
+    (* file: "Aeneas/Std/Scalar/Abs.lean", line: 216 *)
+    mk_fun "core::num::{i128}::unsigned_abs" "core.num.I128.unsigned_abs"
+      ~can_fail:false;
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 108 *)
     mk_fun "core::num::{i128}::wrapping_abs" "core.num.I128.wrapping_abs"
       ~can_fail:false;
@@ -953,6 +956,9 @@ let lean_builtin_funs =
     mk_fun "core::num::{i16}::rem_euclid" "core.num.I16.rem_euclid";
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 117 *)
     mk_fun "core::num::{i16}::saturating_abs" "core.num.I16.saturating_abs"
+      ~can_fail:false;
+    (* file: "Aeneas/Std/Scalar/Abs.lean", line: 207 *)
+    mk_fun "core::num::{i16}::unsigned_abs" "core.num.I16.unsigned_abs"
       ~can_fail:false;
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 99 *)
     mk_fun "core::num::{i16}::wrapping_abs" "core.num.I16.wrapping_abs"
@@ -975,6 +981,9 @@ let lean_builtin_funs =
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 120 *)
     mk_fun "core::num::{i32}::saturating_abs" "core.num.I32.saturating_abs"
       ~can_fail:false;
+    (* file: "Aeneas/Std/Scalar/Abs.lean", line: 210 *)
+    mk_fun "core::num::{i32}::unsigned_abs" "core.num.I32.unsigned_abs"
+      ~can_fail:false;
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 102 *)
     mk_fun "core::num::{i32}::wrapping_abs" "core.num.I32.wrapping_abs"
       ~can_fail:false;
@@ -995,6 +1004,9 @@ let lean_builtin_funs =
     mk_fun "core::num::{i64}::rem_euclid" "core.num.I64.rem_euclid";
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 123 *)
     mk_fun "core::num::{i64}::saturating_abs" "core.num.I64.saturating_abs"
+      ~can_fail:false;
+    (* file: "Aeneas/Std/Scalar/Abs.lean", line: 213 *)
+    mk_fun "core::num::{i64}::unsigned_abs" "core.num.I64.unsigned_abs"
       ~can_fail:false;
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 105 *)
     mk_fun "core::num::{i64}::wrapping_abs" "core.num.I64.wrapping_abs"
@@ -1017,6 +1029,9 @@ let lean_builtin_funs =
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 114 *)
     mk_fun "core::num::{i8}::saturating_abs" "core.num.I8.saturating_abs"
       ~can_fail:false;
+    (* file: "Aeneas/Std/Scalar/Abs.lean", line: 204 *)
+    mk_fun "core::num::{i8}::unsigned_abs" "core.num.I8.unsigned_abs"
+      ~can_fail:false;
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 96 *)
     mk_fun "core::num::{i8}::wrapping_abs" "core.num.I8.wrapping_abs"
       ~can_fail:false;
@@ -1037,6 +1052,9 @@ let lean_builtin_funs =
     mk_fun "core::num::{isize}::rem_euclid" "core.num.Isize.rem_euclid";
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 129 *)
     mk_fun "core::num::{isize}::saturating_abs" "core.num.Isize.saturating_abs"
+      ~can_fail:false;
+    (* file: "Aeneas/Std/Scalar/Abs.lean", line: 219 *)
+    mk_fun "core::num::{isize}::unsigned_abs" "core.num.Isize.unsigned_abs"
       ~can_fail:false;
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 111 *)
     mk_fun "core::num::{isize}::wrapping_abs" "core.num.Isize.wrapping_abs"

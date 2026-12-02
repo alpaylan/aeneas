@@ -95,6 +95,7 @@ package «tests» {}
 @[default_target] lean_lib LoopAfterArrayUpdate
 @[default_target] lean_lib LoopBodyAlwaysBreaks
 @[default_target] lean_lib LoopBodyTwoMatches
+@[default_target] lean_lib LoopIterMutThenIf
 @[default_target] lean_lib LoopMutArgReturned
 @[default_target] lean_lib LoopReborrowSamePlace
 @[default_target] lean_lib LoopReborrowTupleOutput

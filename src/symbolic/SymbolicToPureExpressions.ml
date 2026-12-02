@@ -1302,6 +1302,33 @@ and translate_end_abstraction_join_or_loop (ectx : C.eval_ctx) (abs : V.abs)
   [%cassert] span (abs_level = 0) "Unimplemented";
   (* Compute the input and output values *)
   let back_inputs = abs_to_consumed ctx ectx abs abs_level in
+  (* The ended loan projectors of a loop abstraction may have been removed from
+     its avalues before it ends (by [InterpBorrows.eliminate_ended_shared_loans],
+     when simplifying the context before a join): the consumed values are then
+     missing from [back_inputs]. The continuation of the abstraction, which
+     applies the loop backward function to its inputs, still has them: in this
+     case we translate it and take the arguments of the application. *)
+  let ctx, back_inputs =
+    match (abs.kind, abs.cont) with
+    | ( V.Loop _,
+        Some
+          {
+            input =
+              Some ({ value = V.EApp (V.ELoop (aid, _), [ args ]); _ } as input);
+            _;
+          } )
+      when aid = abs.abs_id && List.length args > List.length back_inputs ->
+        let fvar_to_texpr = ref V.AbsFVarId.Map.empty in
+        let ctx', can_fail, call =
+          einput_to_texpr ctx ectx abs.regions.owned empty_bound_borrows_loans
+            fvar_to_texpr abs_level input
+        in
+        [%sanity_check] span (not can_fail);
+        let _, args = destruct_apps call in
+        if List.length args > List.length back_inputs then (ctx', args)
+        else (ctx, back_inputs)
+    | _ -> (ctx, back_inputs)
+  in
   let ctx, outputs = abs_to_given_back None abs abs_level ctx in
   let output = mk_simpl_tuple_pat outputs in
   (* Lookup the continuation to check if the abstraction is output by a join

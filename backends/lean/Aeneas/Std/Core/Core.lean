@@ -115,6 +115,22 @@ inductive core.panicking.AssertKind where
 @[expose, rust_fun "core::clone::impls::{core::clone::Clone<&'0 @T>}::clone"]
 def core.clone.impls.CloneShared.clone {T : Type _} (x : T) : Result T := .ok x
 
+/- [core::clone::impls::{(core::clone::Clone for char)}::clone] -/
+@[expose, reducible, simp, step_simps,
+  rust_fun "core::clone::impls::{core::clone::Clone<char>}::clone" -canFail]
+def core.clone.impls.CloneChar.clone (c : Char) : Char := c
+
+@[expose, reducible, rust_trait_impl "core::clone::Clone<char>"]
+def core.clone.CloneChar : core.clone.Clone Char := {
+  clone := fun c => ok (core.clone.impls.CloneChar.clone c)
+  clone_from := fun _ c => ok (core.clone.impls.CloneChar.clone c)
+}
+
+@[expose, reducible, rust_trait_impl "core::marker::Copy<char>"]
+def core.marker.CopyChar : core.marker.Copy Char := {
+  cloneInst := core.clone.CloneChar
+}
+
 end Std
 
 end Aeneas

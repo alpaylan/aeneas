@@ -928,7 +928,10 @@ let lean_builtin_funs =
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 90 *)
     mk_fun "core::num::{i128}::checked_abs" "core.num.I128.checked_abs"
       ~can_fail:false;
-    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 36 *)
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 124 *)
+    mk_fun "core::num::{i128}::checked_rem_euclid"
+      "core.num.I128.checked_rem_euclid" ~can_fail:false;
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 37 *)
     mk_fun "core::num::{i128}::rem_euclid" "core.num.I128.rem_euclid";
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 126 *)
     mk_fun "core::num::{i128}::saturating_abs" "core.num.I128.saturating_abs"
@@ -952,7 +955,10 @@ let lean_builtin_funs =
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 81 *)
     mk_fun "core::num::{i16}::checked_abs" "core.num.I16.checked_abs"
       ~can_fail:false;
-    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 27 *)
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 115 *)
+    mk_fun "core::num::{i16}::checked_rem_euclid"
+      "core.num.I16.checked_rem_euclid" ~can_fail:false;
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 28 *)
     mk_fun "core::num::{i16}::rem_euclid" "core.num.I16.rem_euclid";
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 117 *)
     mk_fun "core::num::{i16}::saturating_abs" "core.num.I16.saturating_abs"
@@ -976,7 +982,10 @@ let lean_builtin_funs =
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 84 *)
     mk_fun "core::num::{i32}::checked_abs" "core.num.I32.checked_abs"
       ~can_fail:false;
-    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 30 *)
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 118 *)
+    mk_fun "core::num::{i32}::checked_rem_euclid"
+      "core.num.I32.checked_rem_euclid" ~can_fail:false;
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 31 *)
     mk_fun "core::num::{i32}::rem_euclid" "core.num.I32.rem_euclid";
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 120 *)
     mk_fun "core::num::{i32}::saturating_abs" "core.num.I32.saturating_abs"
@@ -1000,7 +1009,10 @@ let lean_builtin_funs =
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 87 *)
     mk_fun "core::num::{i64}::checked_abs" "core.num.I64.checked_abs"
       ~can_fail:false;
-    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 33 *)
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 121 *)
+    mk_fun "core::num::{i64}::checked_rem_euclid"
+      "core.num.I64.checked_rem_euclid" ~can_fail:false;
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 34 *)
     mk_fun "core::num::{i64}::rem_euclid" "core.num.I64.rem_euclid";
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 123 *)
     mk_fun "core::num::{i64}::saturating_abs" "core.num.I64.saturating_abs"
@@ -1024,7 +1036,10 @@ let lean_builtin_funs =
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 78 *)
     mk_fun "core::num::{i8}::checked_abs" "core.num.I8.checked_abs"
       ~can_fail:false;
-    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 24 *)
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 112 *)
+    mk_fun "core::num::{i8}::checked_rem_euclid"
+      "core.num.I8.checked_rem_euclid" ~can_fail:false;
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 25 *)
     mk_fun "core::num::{i8}::rem_euclid" "core.num.I8.rem_euclid";
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 114 *)
     mk_fun "core::num::{i8}::saturating_abs" "core.num.I8.saturating_abs"
@@ -1048,7 +1063,10 @@ let lean_builtin_funs =
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 93 *)
     mk_fun "core::num::{isize}::checked_abs" "core.num.Isize.checked_abs"
       ~can_fail:false;
-    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 39 *)
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 127 *)
+    mk_fun "core::num::{isize}::checked_rem_euclid"
+      "core.num.Isize.checked_rem_euclid" ~can_fail:false;
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 40 *)
     mk_fun "core::num::{isize}::rem_euclid" "core.num.Isize.rem_euclid";
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 129 *)
     mk_fun "core::num::{isize}::saturating_abs" "core.num.Isize.saturating_abs"
@@ -1067,13 +1085,16 @@ let lean_builtin_funs =
       ~can_fail:false;
     (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 693 *)
     mk_fun "core::num::{u128}::cast_signed" "core.num.U128.cast_signed";
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 142 *)
+    mk_fun "core::num::{u128}::checked_rem_euclid"
+      "core.num.U128.checked_rem_euclid" ~can_fail:false;
     (* file: "Aeneas/Std/Scalar/DivCeil.lean", line: 37 *)
     mk_fun "core::num::{u128}::div_ceil" "core.num.U128.div_ceil";
     (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 786 *)
     mk_fun "core::num::{u128}::is_multiple_of" "core.num.U128.is_multiple_of";
     (* file: "Aeneas/Std/Scalar/Pow.lean", line: 29 *)
     mk_fun "core::num::{u128}::is_power_of_two" "core.num.U128.is_power_of_two";
-    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 54 *)
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 55 *)
     mk_fun "core::num::{u128}::rem_euclid" "core.num.U128.rem_euclid";
     (* file: "Aeneas/Std/Scalar/WrappingOps/Shl.lean", line: 40 *)
     mk_fun "core::num::{u128}::wrapping_shl" "core.num.U128.wrapping_shl"
@@ -1083,13 +1104,16 @@ let lean_builtin_funs =
       ~can_fail:false;
     (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 675 *)
     mk_fun "core::num::{u16}::cast_signed" "core.num.U16.cast_signed";
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 133 *)
+    mk_fun "core::num::{u16}::checked_rem_euclid"
+      "core.num.U16.checked_rem_euclid" ~can_fail:false;
     (* file: "Aeneas/Std/Scalar/DivCeil.lean", line: 28 *)
     mk_fun "core::num::{u16}::div_ceil" "core.num.U16.div_ceil";
     (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 777 *)
     mk_fun "core::num::{u16}::is_multiple_of" "core.num.U16.is_multiple_of";
     (* file: "Aeneas/Std/Scalar/Pow.lean", line: 20 *)
     mk_fun "core::num::{u16}::is_power_of_two" "core.num.U16.is_power_of_two";
-    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 45 *)
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 46 *)
     mk_fun "core::num::{u16}::rem_euclid" "core.num.U16.rem_euclid";
     (* file: "Aeneas/Std/Scalar/WrappingOps/Shl.lean", line: 37 *)
     mk_fun "core::num::{u16}::wrapping_shl" "core.num.U16.wrapping_shl"
@@ -1099,13 +1123,16 @@ let lean_builtin_funs =
       ~can_fail:false;
     (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 681 *)
     mk_fun "core::num::{u32}::cast_signed" "core.num.U32.cast_signed";
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 136 *)
+    mk_fun "core::num::{u32}::checked_rem_euclid"
+      "core.num.U32.checked_rem_euclid" ~can_fail:false;
     (* file: "Aeneas/Std/Scalar/DivCeil.lean", line: 31 *)
     mk_fun "core::num::{u32}::div_ceil" "core.num.U32.div_ceil";
     (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 780 *)
     mk_fun "core::num::{u32}::is_multiple_of" "core.num.U32.is_multiple_of";
     (* file: "Aeneas/Std/Scalar/Pow.lean", line: 23 *)
     mk_fun "core::num::{u32}::is_power_of_two" "core.num.U32.is_power_of_two";
-    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 48 *)
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 49 *)
     mk_fun "core::num::{u32}::rem_euclid" "core.num.U32.rem_euclid";
     (* file: "Aeneas/Std/Scalar/WrappingOps/Shl.lean", line: 38 *)
     mk_fun "core::num::{u32}::wrapping_shl" "core.num.U32.wrapping_shl"
@@ -1115,13 +1142,16 @@ let lean_builtin_funs =
       ~can_fail:false;
     (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 687 *)
     mk_fun "core::num::{u64}::cast_signed" "core.num.U64.cast_signed";
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 139 *)
+    mk_fun "core::num::{u64}::checked_rem_euclid"
+      "core.num.U64.checked_rem_euclid" ~can_fail:false;
     (* file: "Aeneas/Std/Scalar/DivCeil.lean", line: 34 *)
     mk_fun "core::num::{u64}::div_ceil" "core.num.U64.div_ceil";
     (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 783 *)
     mk_fun "core::num::{u64}::is_multiple_of" "core.num.U64.is_multiple_of";
     (* file: "Aeneas/Std/Scalar/Pow.lean", line: 26 *)
     mk_fun "core::num::{u64}::is_power_of_two" "core.num.U64.is_power_of_two";
-    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 51 *)
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 52 *)
     mk_fun "core::num::{u64}::rem_euclid" "core.num.U64.rem_euclid";
     (* file: "Aeneas/Std/Scalar/WrappingOps/Shl.lean", line: 39 *)
     mk_fun "core::num::{u64}::wrapping_shl" "core.num.U64.wrapping_shl"
@@ -1131,13 +1161,16 @@ let lean_builtin_funs =
       ~can_fail:false;
     (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 669 *)
     mk_fun "core::num::{u8}::cast_signed" "core.num.U8.cast_signed";
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 130 *)
+    mk_fun "core::num::{u8}::checked_rem_euclid"
+      "core.num.U8.checked_rem_euclid" ~can_fail:false;
     (* file: "Aeneas/Std/Scalar/DivCeil.lean", line: 25 *)
     mk_fun "core::num::{u8}::div_ceil" "core.num.U8.div_ceil";
     (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 774 *)
     mk_fun "core::num::{u8}::is_multiple_of" "core.num.U8.is_multiple_of";
     (* file: "Aeneas/Std/Scalar/Pow.lean", line: 17 *)
     mk_fun "core::num::{u8}::is_power_of_two" "core.num.U8.is_power_of_two";
-    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 42 *)
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 43 *)
     mk_fun "core::num::{u8}::rem_euclid" "core.num.U8.rem_euclid";
     (* file: "Aeneas/Std/Scalar/WrappingOps/Shl.lean", line: 36 *)
     mk_fun "core::num::{u8}::wrapping_shl" "core.num.U8.wrapping_shl"
@@ -1147,6 +1180,9 @@ let lean_builtin_funs =
       ~can_fail:false;
     (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 699 *)
     mk_fun "core::num::{usize}::cast_signed" "core.num.Usize.cast_signed";
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 145 *)
+    mk_fun "core::num::{usize}::checked_rem_euclid"
+      "core.num.Usize.checked_rem_euclid" ~can_fail:false;
     (* file: "Aeneas/Std/Scalar/DivCeil.lean", line: 40 *)
     mk_fun "core::num::{usize}::div_ceil" "core.num.Usize.div_ceil";
     (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 789 *)
@@ -1154,7 +1190,7 @@ let lean_builtin_funs =
     (* file: "Aeneas/Std/Scalar/Pow.lean", line: 32 *)
     mk_fun "core::num::{usize}::is_power_of_two"
       "core.num.Usize.is_power_of_two";
-    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 57 *)
+    (* file: "Aeneas/Std/Scalar/RemEuclid.lean", line: 58 *)
     mk_fun "core::num::{usize}::rem_euclid" "core.num.Usize.rem_euclid";
     (* file: "Aeneas/Std/Scalar/WrappingOps/Shl.lean", line: 41 *)
     mk_fun "core::num::{usize}::wrapping_shl" "core.num.Usize.wrapping_shl"

@@ -91,6 +91,7 @@ package «tests» {}
 @[default_target] lean_lib LeanPreludeTypesCapture
 @[default_target] lean_lib ListBorrows
 @[default_target] lean_lib LoopBodyAlwaysBreaks
+@[default_target] lean_lib LoopBodyTwoMatches
 @[default_target] lean_lib LoopMutArgReturned
 @[default_target] lean_lib Loops
 @[default_target] lean_lib LoopsAdts

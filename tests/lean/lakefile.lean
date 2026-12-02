@@ -122,6 +122,7 @@ package «tests» {}
 @[default_target] lean_lib Results
 @[default_target] lean_lib RustBorrowCheckIssues
 @[default_target] lean_lib ScalarAbs
+@[default_target] lean_lib ScalarAbsVariants
 @[default_target] lean_lib ScalarRemEuclid
 @[default_target] lean_lib Scalars
 @[default_target] lean_lib ScalarSaturatingMul

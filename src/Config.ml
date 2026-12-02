@@ -179,7 +179,7 @@ let return_unit_end_abs_with_no_loans = true
     reasonable number of iterations. If we fail to do so, it is likely a bug: we
     thus use this bound to detect a loop, fail and report the case to the user.
 *)
-let loop_fixed_point_max_num_iters = 2
+let loop_fixed_point_max_num_iters = 3
 
 (** {1 Translation} *)
 

@@ -850,6 +850,25 @@ Fixpoint list_update {A} (l: list A) (n: nat) (a: A)
     | S m => x :: (list_update t m a)
 end end.
 
+(* Insert [a] at position [n], shifting the elements at [n] and after to the right
+   ([n = length l] appends) *)
+Fixpoint list_insert {A} (l: list A) (n: nat) (a: A)
+  : list A :=
+  match n with
+  | 0%nat => a :: l
+  | S m => match l with
+    | []     => [a]
+    | x :: t => x :: (list_insert t m a)
+end end.
+
+Lemma list_insert_eq {A} (l: list A) (n: nat) (a: A) :
+  (n <= length l)%nat -> list_insert l n a = firstn n l ++ a :: skipn n l.
+Proof.
+  revert n; induction l as [| x t IH]; intros n Hn; destruct n as [| m]; simpl;
+    try reflexivity.
+  simpl in Hn. f_equal. apply IH. lia.
+Qed.
+
 Definition alloc_vec_Vec_bind {A B} (v: alloc_vec_Vec A) (f: list A -> result (list B)) : result (alloc_vec_Vec B) :=
   l <- f (alloc_vec_Vec_to_list v) ;
   match sumbool_of_bool (scalar_le_max Usize (Z.of_nat (length l))) with
@@ -862,9 +881,21 @@ Definition alloc_vec_Vec_push {T: Type} (v: alloc_vec_Vec T) (x: T) : result (al
 
 Definition alloc_vec_Vec_insert {T: Type} (v: alloc_vec_Vec T) (i: usize) (x: T) : result (alloc_vec_Vec T) :=
   alloc_vec_Vec_bind v (fun l =>
-    if to_Z i <? Z.of_nat (length l)
-    then Ok (list_update l (usize_to_nat i) x)
+    (* Rust only panics if [i > len]: inserting at [len] appends *)
+    if to_Z i <=? Z.of_nat (length l)
+    then Ok (list_insert l (usize_to_nat i) x)
     else Fail_ Failure).
+
+Lemma alloc_vec_Vec_insert_to_list {T: Type} (v: alloc_vec_Vec T) (i: usize) (x: T)
+  (v': alloc_vec_Vec T) :
+  alloc_vec_Vec_insert v i x = Ok v' ->
+  alloc_vec_Vec_to_list v' = list_insert (alloc_vec_Vec_to_list v) (usize_to_nat i) x.
+Proof.
+  unfold alloc_vec_Vec_insert, alloc_vec_Vec_bind, bind.
+  destruct (to_Z i <=? Z.of_nat (length (alloc_vec_Vec_to_list v))); [| discriminate].
+  destruct (sumbool_of_bool _); [| discriminate].
+  intros H; inversion H; reflexivity.
+Qed.
 
 (* Helper *)
 Axiom alloc_vec_Vec_index_usize : forall {T : Type} (v : alloc_vec_Vec T) (i : usize), result T.

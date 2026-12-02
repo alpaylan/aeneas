@@ -17,6 +17,20 @@ let rec list_update #a ls i x =
   | x' :: ls -> if i = 0 then x :: ls else x' :: list_update ls (i-1) x
 #pop-options
 
+/// Insert `x` at position `i`, shifting the elements at `i` and after to the right
+/// (`i = length ls` appends)
+val list_insert (#a : Type0) (ls : list a) (i : nat{i <= length ls}) (x : a) :
+  ls':list a{
+    length ls' = length ls + 1 /\
+    index ls' i == x
+  }
+#push-options "--fuel 1"
+let rec list_insert #a ls i x =
+  if i = 0 then x :: ls
+  else match ls with
+  | x' :: ls -> x' :: list_insert ls (i-1) x
+#pop-options
+
 (*** Result *)
 type error : Type0 =
 | Failure
@@ -804,8 +818,9 @@ let alloc_vec_Vec_push (#a  : Type0) (v : alloc_vec_Vec a) (x : a) :
     end
   else Fail Failure
 
+// Rust only panics if `i > len`: inserting at `len` appends
 let alloc_vec_Vec_insert (#a : Type0) (v : alloc_vec_Vec a) (i : usize) (x : a) : result (alloc_vec_Vec a) =
-  if i < length v then Ok (list_update v i x) else Fail Failure
+  if i <= length v && length v < usize_max then Ok (list_insert v i x) else Fail Failure
 
 // Trait declaration: [core::slice::index::SliceIndex]
 noeq type core_slice_index_SliceIndex (self t output : Type0) = {

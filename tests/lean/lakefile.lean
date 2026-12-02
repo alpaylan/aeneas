@@ -28,6 +28,7 @@ package «tests» {}
 @[default_target] lean_lib CastSigned
 @[default_target] lean_lib CharCasts
 @[default_target] lean_lib CharCmp
+@[default_target] lean_lib CharLiterals
 @[default_target] lean_lib CheckedNegSignum
 @[default_target] lean_lib ChunksExact
 @[default_target] lean_lib Closures

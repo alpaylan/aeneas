@@ -657,7 +657,7 @@ def core.ops.range.RangeInclusive.new {Idx : Type _}
     (start «end» : Idx) : Result (core.ops.range.RangeInclusive Idx) :=
   ok ⟨start, «end», false⟩
 
-@[rust_fun "core::ops::range::{core::ops::range::RangeInclusive<@Idx>}::is_empty"]
+@[rust_fun "core::ops::range::{core::ops::range::RangeInclusive<@Idx>}::is_empty" (keepTraitClauses := [true, false])]
 def core.ops.range.RangeInclusive.is_empty {Idx : Type _} (inst : core.cmp.PartialOrd Idx Idx)
   (self : core.ops.range.RangeInclusive Idx) : Result Bool := do
   if self.exhausted then ok true

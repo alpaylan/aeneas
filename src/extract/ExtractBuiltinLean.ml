@@ -1226,7 +1226,8 @@ let lean_builtin_funs =
     (* file: "Aeneas/Std/Core/Iter.lean", line: 660 *)
     mk_fun
       "core::ops::range::{core::ops::range::RangeInclusive<@Idx>}::is_empty"
-      "core.ops.range.RangeInclusive.is_empty";
+      "core.ops.range.RangeInclusive.is_empty"
+      ~keep_trait_clauses:(Some [ true; false ]);
     (* file: "Aeneas/Std/Core/Iter.lean", line: 655 *)
     mk_fun "core::ops::range::{core::ops::range::RangeInclusive<@Idx>}::new"
       "core.ops.range.RangeInclusive.new";

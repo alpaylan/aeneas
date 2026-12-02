@@ -156,16 +156,24 @@ meta def exprContainsFVar (e : Expr) (fvarId : FVarId) : Bool :=
     The traversal uses `.visit` (not `.done`) after unfolding so that nested
     `@[trait_default]` calls exposed by the unfolding are also processed.
 
+    Only the applications which mention the self-reference `selfFvarId` are unfolded: the
+    other ones do not need to be resolved. This matters for recursive `@[trait_default]`
+    definitions (for instance the loops of a default method, which are extracted as
+    `partial_fixpoint` definitions with `-loops-to-rec`): unfolding them exposes their
+    noncomputable internal fixed point (`Lean.Order.fix`), which would make the resulting
+    instance fail to compile.
+
     Any `@[trait_default]` constant whose body is *not* available for unfolding — which,
     under the module system, happens when the definition is not marked `@[expose]` — is
     returned in the second component, so that callers can report an actionable error. -/
-meta partial def unfoldTraitDefaults (e : Expr) : MetaM (Expr × Std.HashSet Name) := do
+meta partial def unfoldTraitDefaults (e : Expr) (selfFvarId : FVarId) :
+    MetaM (Expr × Std.HashSet Name) := do
   let env ← getEnv
   let go : StateT (Std.HashSet Name) MetaM Expr :=
     Core.transform e (pre := fun e => do
       let fn := e.getAppFn
       if let .const name _ := fn then
-        if traitDefaultAttr.hasTag env name then
+        if traitDefaultAttr.hasTag env name && exprContainsFVar e selfFvarId then
           if let some e' ← withTransparency .all <| unfoldDefinition? e then
             return .visit e'.headBeta
           else
@@ -296,7 +304,7 @@ meta def resolveStructFields (value : Expr) (selfFvarId : FVarId) (type : Expr) 
     let mut stillUnresolved : Array Nat := #[]
     for i in unresolved do
       let fieldVal := fieldValues[i]!
-      let (fieldVal', fieldBlocked) ← unfoldTraitDefaults fieldVal
+      let (fieldVal', fieldBlocked) ← unfoldTraitDefaults fieldVal selfFvarId
       blocked := blocked.insertMany fieldBlocked
       let fieldVal' ← substituteProjections fieldVal' selfFvarId structName resolved
       if !exprContainsFVar fieldVal' selfFvarId then

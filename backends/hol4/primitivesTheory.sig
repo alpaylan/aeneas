@@ -257,6 +257,7 @@ sig
     val i128_mul_eq : thm
     val i128_neg_eq : thm
     val i128_rem_eq : thm
+    val i128_rem_overflow : thm
     val i128_sub_eq : thm
     val i128_to_int_int_to_i128_unfold : thm
     val i16_add_eq : thm
@@ -265,6 +266,7 @@ sig
     val i16_mul_eq : thm
     val i16_neg_eq : thm
     val i16_rem_eq : thm
+    val i16_rem_overflow : thm
     val i16_sub_eq : thm
     val i16_to_int_int_to_i16_unfold : thm
     val i32_add_eq : thm
@@ -273,6 +275,7 @@ sig
     val i32_mul_eq : thm
     val i32_neg_eq : thm
     val i32_rem_eq : thm
+    val i32_rem_overflow : thm
     val i32_sub_eq : thm
     val i32_to_int_int_to_i32_unfold : thm
     val i64_add_eq : thm
@@ -281,6 +284,7 @@ sig
     val i64_mul_eq : thm
     val i64_neg_eq : thm
     val i64_rem_eq : thm
+    val i64_rem_overflow : thm
     val i64_sub_eq : thm
     val i64_to_int_int_to_i64_unfold : thm
     val i8_add_eq : thm
@@ -289,6 +293,7 @@ sig
     val i8_mul_eq : thm
     val i8_neg_eq : thm
     val i8_rem_eq : thm
+    val i8_rem_overflow : thm
     val i8_sub_eq : thm
     val i8_to_int_int_to_i8_unfold : thm
     val index_update_diff : thm
@@ -299,6 +304,7 @@ sig
     val isize_mul_eq : thm
     val isize_neg_eq : thm
     val isize_rem_eq : thm
+    val isize_rem_overflow : thm
     val isize_sub_eq : thm
     val isize_to_int_int_to_isize_i16_bounds : thm
     val isize_to_int_int_to_isize_unfold : thm
@@ -755,6 +761,8 @@ sig
       ⊢ ∀x y.
           i128_rem x y =
           if i128_to_int y = 0 then Fail Failure
+          else if i128_to_int x = i128_min ∧ i128_to_int y = -1 then
+            Fail Failure
           else mk_i128 (int_rem (i128_to_int x) (i128_to_int y))
    
    [i128_sub_def]  Definition
@@ -809,6 +817,8 @@ sig
       ⊢ ∀x y.
           i16_rem x y =
           if i16_to_int y = 0 then Fail Failure
+          else if i16_to_int x = i16_min ∧ i16_to_int y = -1 then
+            Fail Failure
           else mk_i16 (int_rem (i16_to_int x) (i16_to_int y))
    
    [i16_sub_def]  Definition
@@ -863,6 +873,8 @@ sig
       ⊢ ∀x y.
           i32_rem x y =
           if i32_to_int y = 0 then Fail Failure
+          else if i32_to_int x = i32_min ∧ i32_to_int y = -1 then
+            Fail Failure
           else mk_i32 (int_rem (i32_to_int x) (i32_to_int y))
    
    [i32_sub_def]  Definition
@@ -917,6 +929,8 @@ sig
       ⊢ ∀x y.
           i64_rem x y =
           if i64_to_int y = 0 then Fail Failure
+          else if i64_to_int x = i64_min ∧ i64_to_int y = -1 then
+            Fail Failure
           else mk_i64 (int_rem (i64_to_int x) (i64_to_int y))
    
    [i64_sub_def]  Definition
@@ -971,6 +985,7 @@ sig
       ⊢ ∀x y.
           i8_rem x y =
           if i8_to_int y = 0 then Fail Failure
+          else if i8_to_int x = i8_min ∧ i8_to_int y = -1 then Fail Failure
           else mk_i8 (int_rem (i8_to_int x) (i8_to_int y))
    
    [i8_sub_def]  Definition
@@ -1028,6 +1043,8 @@ sig
       ⊢ ∀x y.
           isize_rem x y =
           if isize_to_int y = 0 then Fail Failure
+          else if isize_to_int x = isize_min ∧ isize_to_int y = -1 then
+            Fail Failure
           else mk_isize (int_rem (isize_to_int x) (isize_to_int y))
    
    [isize_sub_def]  Definition
@@ -1603,10 +1620,18 @@ sig
        usize_bounds] []
       ⊢ ∀x y.
           i128_to_int y ≠ 0 ⇒
+          ¬(i128_to_int x = i128_min ∧ i128_to_int y = -1) ⇒
           i128_min ≤ int_rem (i128_to_int x) (i128_to_int y) ⇒
           int_rem (i128_to_int x) (i128_to_int y) ≤ i128_max ⇒
           ∃z. i128_rem x y = Return z ∧
               i128_to_int z = int_rem (i128_to_int x) (i128_to_int y)
+   
+   [i128_rem_overflow]  Theorem
+      
+      ⊢ ∀x y.
+          i128_to_int x = i128_min ⇒
+          i128_to_int y = -1 ⇒
+          i128_rem x y = Fail Failure
    
    [i128_sub_eq]  Theorem
       
@@ -1677,10 +1702,18 @@ sig
        usize_bounds] []
       ⊢ ∀x y.
           i16_to_int y ≠ 0 ⇒
+          ¬(i16_to_int x = i16_min ∧ i16_to_int y = -1) ⇒
           i16_min ≤ int_rem (i16_to_int x) (i16_to_int y) ⇒
           int_rem (i16_to_int x) (i16_to_int y) ≤ i16_max ⇒
           ∃z. i16_rem x y = Return z ∧
               i16_to_int z = int_rem (i16_to_int x) (i16_to_int y)
+   
+   [i16_rem_overflow]  Theorem
+      
+      ⊢ ∀x y.
+          i16_to_int x = i16_min ⇒
+          i16_to_int y = -1 ⇒
+          i16_rem x y = Fail Failure
    
    [i16_sub_eq]  Theorem
       
@@ -1751,10 +1784,18 @@ sig
        usize_bounds] []
       ⊢ ∀x y.
           i32_to_int y ≠ 0 ⇒
+          ¬(i32_to_int x = i32_min ∧ i32_to_int y = -1) ⇒
           i32_min ≤ int_rem (i32_to_int x) (i32_to_int y) ⇒
           int_rem (i32_to_int x) (i32_to_int y) ≤ i32_max ⇒
           ∃z. i32_rem x y = Return z ∧
               i32_to_int z = int_rem (i32_to_int x) (i32_to_int y)
+   
+   [i32_rem_overflow]  Theorem
+      
+      ⊢ ∀x y.
+          i32_to_int x = i32_min ⇒
+          i32_to_int y = -1 ⇒
+          i32_rem x y = Fail Failure
    
    [i32_sub_eq]  Theorem
       
@@ -1825,10 +1866,18 @@ sig
        usize_bounds] []
       ⊢ ∀x y.
           i64_to_int y ≠ 0 ⇒
+          ¬(i64_to_int x = i64_min ∧ i64_to_int y = -1) ⇒
           i64_min ≤ int_rem (i64_to_int x) (i64_to_int y) ⇒
           int_rem (i64_to_int x) (i64_to_int y) ≤ i64_max ⇒
           ∃z. i64_rem x y = Return z ∧
               i64_to_int z = int_rem (i64_to_int x) (i64_to_int y)
+   
+   [i64_rem_overflow]  Theorem
+      
+      ⊢ ∀x y.
+          i64_to_int x = i64_min ⇒
+          i64_to_int y = -1 ⇒
+          i64_rem x y = Fail Failure
    
    [i64_sub_eq]  Theorem
       
@@ -1899,10 +1948,18 @@ sig
        usize_bounds] []
       ⊢ ∀x y.
           i8_to_int y ≠ 0 ⇒
+          ¬(i8_to_int x = i8_min ∧ i8_to_int y = -1) ⇒
           i8_min ≤ int_rem (i8_to_int x) (i8_to_int y) ⇒
           int_rem (i8_to_int x) (i8_to_int y) ≤ i8_max ⇒
           ∃z. i8_rem x y = Return z ∧
               i8_to_int z = int_rem (i8_to_int x) (i8_to_int y)
+   
+   [i8_rem_overflow]  Theorem
+      
+      ⊢ ∀x y.
+          i8_to_int x = i8_min ⇒
+          i8_to_int y = -1 ⇒
+          i8_rem x y = Fail Failure
    
    [i8_sub_eq]  Theorem
       
@@ -1995,12 +2052,20 @@ sig
        isize_to_int_bounds, usize_bounds] []
       ⊢ ∀x y.
           isize_to_int y ≠ 0 ⇒
+          ¬(isize_to_int x = isize_min ∧ isize_to_int y = -1) ⇒
           i16_min ≤ int_rem (isize_to_int x) (isize_to_int y) ∨
           isize_min ≤ int_rem (isize_to_int x) (isize_to_int y) ⇒
           int_rem (isize_to_int x) (isize_to_int y) ≤ i16_max ∨
           int_rem (isize_to_int x) (isize_to_int y) ≤ isize_max ⇒
           ∃z. isize_rem x y = Return z ∧
               isize_to_int z = int_rem (isize_to_int x) (isize_to_int y)
+   
+   [isize_rem_overflow]  Theorem
+      
+      ⊢ ∀x y.
+          isize_to_int x = isize_min ⇒
+          isize_to_int y = -1 ⇒
+          isize_rem x y = Fail Failure
    
    [isize_sub_eq]  Theorem
       

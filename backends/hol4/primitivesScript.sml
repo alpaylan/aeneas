@@ -742,17 +742,29 @@ Proof
 QED
 
 val isize_rem_def = Define ‘isize_rem x y =
-  if isize_to_int y = 0 then Fail Failure else mk_isize (int_rem (isize_to_int x) (isize_to_int y))’
+  if isize_to_int y = 0 then Fail Failure
+  else if isize_to_int x = isize_min ∧ isize_to_int y = -1 then Fail Failure
+  else mk_isize (int_rem (isize_to_int x) (isize_to_int y))’
 val i8_rem_def = Define ‘i8_rem x y =
-  if i8_to_int y = 0 then Fail Failure else mk_i8 (int_rem (i8_to_int x) (i8_to_int y))’
+  if i8_to_int y = 0 then Fail Failure
+  else if i8_to_int x = i8_min ∧ i8_to_int y = -1 then Fail Failure
+  else mk_i8 (int_rem (i8_to_int x) (i8_to_int y))’
 val i16_rem_def = Define ‘i16_rem x y =
-  if i16_to_int y = 0 then Fail Failure else mk_i16 (int_rem (i16_to_int x) (i16_to_int y))’
+  if i16_to_int y = 0 then Fail Failure
+  else if i16_to_int x = i16_min ∧ i16_to_int y = -1 then Fail Failure
+  else mk_i16 (int_rem (i16_to_int x) (i16_to_int y))’
 val i32_rem_def = Define ‘i32_rem x y =
-  if i32_to_int y = 0 then Fail Failure else mk_i32 (int_rem (i32_to_int x) (i32_to_int y))’
+  if i32_to_int y = 0 then Fail Failure
+  else if i32_to_int x = i32_min ∧ i32_to_int y = -1 then Fail Failure
+  else mk_i32 (int_rem (i32_to_int x) (i32_to_int y))’
 val i64_rem_def = Define ‘i64_rem x y =
-  if i64_to_int y = 0 then Fail Failure else mk_i64 (int_rem (i64_to_int x) (i64_to_int y))’
+  if i64_to_int y = 0 then Fail Failure
+  else if i64_to_int x = i64_min ∧ i64_to_int y = -1 then Fail Failure
+  else mk_i64 (int_rem (i64_to_int x) (i64_to_int y))’
 val i128_rem_def = Define ‘i128_rem x y =
-  if i128_to_int y = 0 then Fail Failure else mk_i128 (int_rem (i128_to_int x) (i128_to_int y))’
+  if i128_to_int y = 0 then Fail Failure
+  else if i128_to_int x = i128_min ∧ i128_to_int y = -1 then Fail Failure
+  else mk_i128 (int_rem (i128_to_int x) (i128_to_int y))’
 val usize_rem_def = Define ‘usize_rem x y =
   if usize_to_int y = 0 then Fail Failure else mk_usize (int_rem (usize_to_int x) (usize_to_int y))’
 val u8_rem_def = Define ‘u8_rem x y =
@@ -1352,6 +1364,7 @@ QED
 Theorem i8_rem_eq:
   !x y.
     i8_to_int y <> 0 ⇒
+    ~(i8_to_int x = i8_min /\ i8_to_int y = -1) ⇒
     i8_min <= int_rem (i8_to_int x) (i8_to_int y) ⇒
     int_rem (i8_to_int x) (i8_to_int y) <= i8_max ⇒
     ?z. i8_rem x y = Return z /\ i8_to_int z = int_rem (i8_to_int x) (i8_to_int y)
@@ -1362,6 +1375,7 @@ QED
 Theorem i16_rem_eq:
   !x y.
     i16_to_int y <> 0 ⇒
+    ~(i16_to_int x = i16_min /\ i16_to_int y = -1) ⇒
     i16_min <= int_rem (i16_to_int x) (i16_to_int y) ⇒
     int_rem (i16_to_int x) (i16_to_int y) <= i16_max ⇒
     ?z. i16_rem x y = Return z /\ i16_to_int z = int_rem (i16_to_int x) (i16_to_int y)
@@ -1372,6 +1386,7 @@ QED
 Theorem i32_rem_eq:
   !x y.
     i32_to_int y <> 0 ⇒
+    ~(i32_to_int x = i32_min /\ i32_to_int y = -1) ⇒
     i32_min <= int_rem (i32_to_int x) (i32_to_int y) ⇒
     int_rem (i32_to_int x) (i32_to_int y) <= i32_max ⇒
     ?z. i32_rem x y = Return z /\ i32_to_int z = int_rem (i32_to_int x) (i32_to_int y)
@@ -1382,6 +1397,7 @@ QED
 Theorem i64_rem_eq:
   !x y.
     i64_to_int y <> 0 ⇒
+    ~(i64_to_int x = i64_min /\ i64_to_int y = -1) ⇒
     i64_min <= int_rem (i64_to_int x) (i64_to_int y) ⇒
     int_rem (i64_to_int x) (i64_to_int y) <= i64_max ⇒
     ?z. i64_rem x y = Return z /\ i64_to_int z = int_rem (i64_to_int x) (i64_to_int y)
@@ -1392,6 +1408,7 @@ QED
 Theorem i128_rem_eq:
   !x y.
     i128_to_int y <> 0 ⇒
+    ~(i128_to_int x = i128_min /\ i128_to_int y = -1) ⇒
     i128_min <= int_rem (i128_to_int x) (i128_to_int y) ⇒
     int_rem (i128_to_int x) (i128_to_int y) <= i128_max ⇒
     ?z. i128_rem x y = Return z /\ i128_to_int z = int_rem (i128_to_int x) (i128_to_int y)
@@ -1402,6 +1419,7 @@ QED
 Theorem isize_rem_eq:
   !x y.
     isize_to_int y <> 0 ⇒
+    ~(isize_to_int x = isize_min /\ isize_to_int y = -1) ⇒
     (i16_min <= int_rem (isize_to_int x) (isize_to_int y) \/
      isize_min <= int_rem (isize_to_int x) (isize_to_int y)) ⇒
     (int_rem (isize_to_int x) (isize_to_int y) <= i16_max \/
@@ -1409,6 +1427,48 @@ Theorem isize_rem_eq:
     ?z. isize_rem x y = Return z /\ isize_to_int z = int_rem (isize_to_int x) (isize_to_int y)
 Proof
   prove_arith_op_eq
+QED
+
+(* Rust panics on [MIN % -1] (the division overflows), even though the remainder is 0 *)
+Theorem i8_rem_overflow:
+  !x y. i8_to_int x = i8_min ⇒ i8_to_int y = -1 ⇒ i8_rem x y = Fail Failure
+Proof
+  rw [i8_rem_def]
+QED
+
+(* Rust panics on [MIN % -1] (the division overflows), even though the remainder is 0 *)
+Theorem i16_rem_overflow:
+  !x y. i16_to_int x = i16_min ⇒ i16_to_int y = -1 ⇒ i16_rem x y = Fail Failure
+Proof
+  rw [i16_rem_def]
+QED
+
+(* Rust panics on [MIN % -1] (the division overflows), even though the remainder is 0 *)
+Theorem i32_rem_overflow:
+  !x y. i32_to_int x = i32_min ⇒ i32_to_int y = -1 ⇒ i32_rem x y = Fail Failure
+Proof
+  rw [i32_rem_def]
+QED
+
+(* Rust panics on [MIN % -1] (the division overflows), even though the remainder is 0 *)
+Theorem i64_rem_overflow:
+  !x y. i64_to_int x = i64_min ⇒ i64_to_int y = -1 ⇒ i64_rem x y = Fail Failure
+Proof
+  rw [i64_rem_def]
+QED
+
+(* Rust panics on [MIN % -1] (the division overflows), even though the remainder is 0 *)
+Theorem i128_rem_overflow:
+  !x y. i128_to_int x = i128_min ⇒ i128_to_int y = -1 ⇒ i128_rem x y = Fail Failure
+Proof
+  rw [i128_rem_def]
+QED
+
+(* Rust panics on [MIN % -1] (the division overflows), even though the remainder is 0 *)
+Theorem isize_rem_overflow:
+  !x y. isize_to_int x = isize_min ⇒ isize_to_int y = -1 ⇒ isize_rem x y = Fail Failure
+Proof
+  rw [isize_rem_def]
 QED
 
 Definition u8_lt_def:

@@ -91,6 +91,7 @@ package «tests» {}
 @[default_target] lean_lib LeanKeywords
 @[default_target] lean_lib LeanKeywordsClash
 @[default_target] lean_lib LeanPreludeTypesCapture
+@[default_target] lean_lib LeanUnitCapture
 @[default_target] lean_lib ListBorrows
 @[default_target] lean_lib LoopAfterArrayUpdate
 @[default_target] lean_lib LoopBodyAlwaysBreaks

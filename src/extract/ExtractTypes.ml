@@ -291,11 +291,6 @@ let end_type_decl_group (fmt : F.formatter) (is_rec : bool)
         (* Add breaks to insert new lines between definitions *)
         F.pp_print_break fmt 0 0)
 
-let unit_name () =
-  match backend () with
-  | Lean -> "Unit"
-  | Coq | FStar | HOL4 -> "unit"
-
 (** Small helper *)
 let extract_arrow (fmt : F.formatter) () : unit =
   if Config.backend () = Lean then F.pp_print_string fmt "→"
@@ -313,15 +308,17 @@ let extract_const_generic (span : Meta.span) (ctx : extraction_ctx)
       let s = ctx_get_const_generic_var span origin id ctx in
       F.pp_print_string fmt s
 
+(** Print [_root_.Bool] instead of [Bool], etc., if a definition of the crate
+    captures it: see {!ctx_compute_captured_lean_prelude_types}. *)
+let lean_prelude_type (ctx : extraction_ctx) (name : string) : string =
+  if StringSet.mem name ctx.captured_lean_prelude_types then "_root_." ^ name
+  else name
+
 let extract_literal_type (ctx : extraction_ctx) (fmt : F.formatter)
     (ty : literal_type) : unit =
-  let prelude_type (name : string) : string =
-    if StringSet.mem name ctx.captured_lean_prelude_types then "_root_." ^ name
-    else name
-  in
   match ty with
-  | TBool -> F.pp_print_string fmt (prelude_type (bool_name ()))
-  | TChar -> F.pp_print_string fmt (prelude_type (char_name ()))
+  | TBool -> F.pp_print_string fmt (lean_prelude_type ctx (bool_name ()))
+  | TChar -> F.pp_print_string fmt (lean_prelude_type ctx (char_name ()))
   | TInt int_ty ->
       let prefix = if backend () = Lean then "Std." else "" in
       F.pp_print_string fmt (prefix ^ int_name (Signed int_ty))
@@ -372,7 +369,8 @@ let rec extract_ty (span : Meta.span) (ctx : extraction_ctx) (fmt : F.formatter)
           [%ldebug "Tuple case"];
           (* This is a bit annoying, but in F*/Coq/HOL4 [()] is not the unit type:
              we have to write [unit]... *)
-          if generics.types = [] then F.pp_print_string fmt (unit_name ())
+          if generics.types = [] then
+            F.pp_print_string fmt (lean_prelude_type ctx (unit_name ()))
           else (
             F.pp_print_string fmt "(";
             Collections.List.iter_link
@@ -1066,7 +1064,7 @@ let extract_type_decl_tuple_struct_body (span : Meta.span)
   (* If the type is empty, we need to have a special treatment *)
   if fields = [] then (
     F.pp_print_space fmt ();
-    F.pp_print_string fmt (unit_name ()))
+    F.pp_print_string fmt (lean_prelude_type ctx (unit_name ())))
   else (
     (* Open additional boxes *)
     F.pp_print_break fmt 1 2;

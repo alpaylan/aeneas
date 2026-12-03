@@ -510,6 +510,11 @@ let names_maps_add_function (id_to_string : id -> string)
 let bool_name () = if backend () = Lean then "Bool" else "bool"
 let char_name () = if backend () = Lean then "Char" else "char"
 
+let unit_name () =
+  match backend () with
+  | Lean -> "Unit"
+  | Coq | FStar | HOL4 -> "unit"
+
 (** Small helper to compute the name of an int type *)
 let int_name (int_ty : integer_type) : string =
   let isize, usize, i_format, u_format =
@@ -830,13 +835,19 @@ let ctx_get ?(qualified : bool = false) (span : Meta.span option) (id : id)
       def Token.get (self : Token) : Result (Option Char) := ... -- Token.Char
     ]}
     We are conservative: we qualify the type everywhere if a definition of the
-    crate has a name of the shape [_.Char]. *)
+    crate has a name of the shape [_.Char].
+
+    [Unit] is not a reserved name (unlike [Bool] and [Char]), so a definition of
+    the crate may also be named [Unit] itself: it then shadows the [Unit] of the
+    prelude in the whole namespace of the crate. *)
 let ctx_compute_captured_lean_prelude_types (ctx : extraction_ctx) :
     extraction_ctx =
-  let prelude_types = [ bool_name (); char_name () ] in
+  let prelude_types = [ bool_name (); char_name (); unit_name () ] in
   let is_captured (ty : string) : bool =
     StringSet.exists
-      (fun name -> String.ends_with ~suffix:("." ^ ty) name)
+      (fun name ->
+        String.ends_with ~suffix:("." ^ ty) name
+        || (ty = unit_name () && name = ty))
       ctx.names_maps.names_map.names_set
   in
   let captured =

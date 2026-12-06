@@ -1,6 +1,7 @@
 module
 public import Aeneas.Std.Float.IEEE.Bits
 public import Aeneas.Std.Float.IEEE.Value
+public import Aeneas.Std.Float.IEEE.Log2
 @[expose] public section
 
 /-!
@@ -76,7 +77,7 @@ def overflow (mode : Mode) (s : Bool) : IEEEFloat e m :=
 
 Precondition: `x.mant > 0` and `x.Guarded (m + 1)`. -/
 def roundLocated (mode : Mode) (x : Located) : IEEEFloat e m :=
-  let lead : Int := (Nat.log2 x.mant : Int) + x.ex
+  let lead : Int := (log2 x.mant : Int) + x.ex
   let q := max (lead - m) (qmin e m)
   let n := roundAt mode q x
   let (n, q) := if n = 2 ^ (m + 1) then (2 ^ m, q + 1) else (n, q)

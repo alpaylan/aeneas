@@ -73,7 +73,7 @@ def div (p : Nat) : Ext → Ext → Ext
   | .inf sx, .zero sy | .inf sx, .num ⟨sy, _, _, _⟩ | .num ⟨sx, _, _, _⟩, .zero sy => .inf (sx != sy)
   | .zero sx, .inf sy | .zero sx, .num ⟨sy, _, _, _⟩ | .num ⟨sx, _, _, _⟩, .inf sy => .zero (sx != sy)
   | .num x, .num y =>
-    let k := p + 2 + Nat.log2 y.mant
+    let k := p + 2 + log2 y.mant
     let a := x.mant <<< k
     .num ⟨x.sign != y.sign, a / y.mant, x.ex - y.ex - k, locOfRem (a % y.mant) y.mant⟩
 

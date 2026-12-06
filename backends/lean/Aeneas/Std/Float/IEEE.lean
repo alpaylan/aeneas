@@ -4,6 +4,7 @@ public import Aeneas.Std.Float.IEEE.Bits
 public import Aeneas.Std.Float.IEEE.Value
 public import Aeneas.Std.Float.IEEE.Decode
 public import Aeneas.Std.Float.IEEE.Isqrt
+public import Aeneas.Std.Float.IEEE.Log2
 public import Aeneas.Std.Float.IEEE.Round
 public import Aeneas.Std.Float.IEEE.Exact
 public import Aeneas.Std.Float.IEEE.Arith

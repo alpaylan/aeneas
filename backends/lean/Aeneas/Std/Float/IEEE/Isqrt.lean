@@ -1,4 +1,5 @@
 module
+public import Aeneas.Std.Float.IEEE.Log2
 @[expose] public section
 
 /-!
@@ -24,6 +25,6 @@ def isqrtIter : (fuel n x : Nat) → Nat
 
 /-- `⌊√n⌋`. -/
 def isqrt (n : Nat) : Nat :=
-  if n = 0 then 0 else isqrtIter (Nat.log2 n + 4) n (2 ^ (Nat.log2 n / 2 + 1))
+  if n = 0 then 0 else isqrtIter (log2 n + 4) n (2 ^ (log2 n / 2 + 1))
 
 end Aeneas.Std.IEEE

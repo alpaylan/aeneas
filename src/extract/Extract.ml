@@ -462,6 +462,32 @@ let extract_cast_kind_gen (span : Meta.span)
              in
              let tgt = integer_type_to_string tgt in
              (cast_str, src, Some tgt)
+         | _, _ when literal_type_is_float src || literal_type_is_float tgt ->
+             (* Casts involving floats (Lean only: the other backends reject
+                float types). They are classified by direction; the source type
+                is an implicit argument, the target type is given. *)
+             let float_tag fty = "." ^ float_name fty in
+             let cast_str, tgt =
+               match (src, tgt) with
+               | TFloat _, TFloat fty -> ("FScalar.cast", float_tag fty)
+               | (TInt _ | TUInt _), TFloat fty ->
+                   let signed =
+                     Scalars.integer_type_is_signed (literal_as_integer src)
+                   in
+                   ( (if signed then "FScalar.ofIScalar" else "FScalar.ofUScalar"),
+                     float_tag fty )
+               | TFloat _, (TInt _ | TUInt _) ->
+                   let tgt = literal_as_integer tgt in
+                   let signed = Scalars.integer_type_is_signed tgt in
+                   ( (if signed then "FScalar.toIScalarSat"
+                      else "FScalar.toUScalarSat"),
+                     integer_type_to_string tgt )
+               | _ ->
+                   (* Rust has no casts between floats and [bool] or [char] *)
+                   [%craise] span
+                     "Unexpected cast between a float and a non-number"
+             in
+             (cast_str, None, Some tgt)
          | TBool, TInt _ | TBool, TUInt _ ->
              let tgt = literal_as_integer tgt in
              let cast_str =

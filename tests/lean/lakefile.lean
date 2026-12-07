@@ -118,6 +118,8 @@ package «tests» {}
 @[default_target] lean_lib Names
 @[default_target] lean_lib NestedBorrows
 @[default_target] lean_lib NestedSharedBorrows
+@[default_target] lean_lib NoBuiltin
+@[default_target] lean_lib NoBuiltinExact
 @[default_target] lean_lib NoNestedBorrows
 @[default_target] lean_lib OpaqueMutRegion
 @[default_target] lean_lib Options

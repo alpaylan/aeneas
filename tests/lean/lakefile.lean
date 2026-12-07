@@ -50,6 +50,16 @@ package «tests» {}
 @[default_target] lean_lib Dyn
 @[default_target] lean_lib DynamicSize
 @[default_target] lean_lib EnumNegativeDiscriminant
+@[default_target] lean_lib Float128
+@[default_target] lean_lib Float16
+@[default_target] lean_lib Float32Ops
+@[default_target] lean_lib Float32Traits
+@[default_target] lean_lib Float64
+@[default_target] lean_lib FloatCasts
+@[default_target] lean_lib FloatLibrary
+@[default_target] lean_lib FloatNan
+@[default_target] lean_lib FloatRem
+@[default_target] lean_lib Floats
 @[default_target] lean_lib FnItemArg
 @[default_target] lean_lib FnPtrGeneric
 @[default_target] lean_lib FromTo
@@ -81,6 +91,7 @@ package «tests» {}
 @[default_target] lean_lib Issue804ClosureReturnRef
 @[default_target] lean_lib Issue807MissingSymbolicValue
 @[default_target] lean_lib Issue815GlobalReferencingFallibleGlobal
+@[default_target] lean_lib Issue828Float
 @[default_target] lean_lib IssueCharon1172
 @[default_target] lean_lib IterAdapters
 @[default_target] lean_lib Iterators

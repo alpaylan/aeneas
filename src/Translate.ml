@@ -1295,6 +1295,22 @@ type extract_file_info = {
           of the file *)
 }
 
+(** Whether the translated crate mentions a float type. Such a crate may call
+    the functions Rust leaves to libm, which the Lean library takes from a
+    [Libm] instance. *)
+let crate_mentions_float (ctx : gen_ctx) : bool =
+  TypeDeclId.Map.exists
+    (fun _ d -> PureUtils.type_decl_mentions_float d)
+    ctx.trans_types
+  || FunDeclId.Map.exists
+       (fun _ (t : pure_fun_translation) ->
+         List.exists PureUtils.fun_decl_mentions_float
+           ((t.f :: t.loops) @ t.bodies))
+       ctx.trans_funs
+  || GlobalDeclId.Map.exists
+       (fun _ (g : Pure.global_decl) -> PureUtils.ty_mentions_float g.ty)
+       ctx.trans_globals
+
 let extract_file (config : gen_config) (ctx : gen_ctx) (fi : extract_file_info)
     : unit =
   (* Open the file and create the formatter *)
@@ -1420,7 +1436,13 @@ let extract_file (config : gen_config) (ctx : gen_ctx) (fi : extract_file_info)
       (* If we are inside the namespace: declare it *)
       if fi.in_namespace then Printf.fprintf out "\nnamespace %s\n" fi.namespace;
       (* We might need to open the namespace *)
-      if fi.open_namespace then Printf.fprintf out "open %s\n" fi.namespace
+      if fi.open_namespace then Printf.fprintf out "open %s\n" fi.namespace;
+      (* The functions Rust leaves to libm are the fields of a class: Lean
+         adds the instance argument only to the definitions which use it
+         (transitively), so the definitions without transcendentals keep their
+         signatures *)
+      if crate_mentions_float ctx then
+        Printf.fprintf out "\nvariable [Aeneas.Std.Libm]\n"
   | HOL4 ->
       Printf.fprintf out "open primitivesLib divDefLib\n";
       (* Add the custom imports and includes *)

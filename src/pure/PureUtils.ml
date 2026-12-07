@@ -2926,3 +2926,32 @@ let mk_bool_or (b0 : texpr) (b1 : texpr) : texpr =
   in
   let app1 = { e = App (binop, b0); ty = TArrow (bool_ty, bool_ty) } in
   { e = App (app1, b1); ty = bool_ty }
+
+(** Whether a translated function mentions a float type, in its signature or its
+    body *)
+let fun_decl_mentions_float (d : fun_decl) : bool =
+  let visitor =
+    object
+      inherit [_] iter_expr
+      method! visit_TFloat _ _ = raise Utils.Found
+    end
+  in
+  try
+    List.iter (visitor#visit_ty ()) d.signature.inputs;
+    visitor#visit_ty () d.signature.output;
+    Option.iter (fun (b : fun_body) -> visitor#visit_texpr () b.body) d.body;
+    false
+  with Utils.Found -> true
+
+(** Whether a translated type declaration mentions a float type *)
+let type_decl_mentions_float (d : type_decl) : bool =
+  let visitor =
+    object
+      inherit [_] iter_type_decl
+      method! visit_TFloat _ _ = raise Utils.Found
+    end
+  in
+  try
+    visitor#visit_type_decl () d;
+    false
+  with Utils.Found -> true

@@ -155,6 +155,13 @@ let () =
         Arg.Set use_nested_tuple_projectors,
         " Use nested projectors for tuples (e.g., (0, 1, 2).snd.fst instead of \
          (0, 1, 2).1)." );
+      ( "-no-builtin",
+        Arg.String (fun f -> no_builtin_filters := f :: !no_builtin_filters),
+        " Do not map the definitions which match a name pattern to the builtin \
+         models of the backend library: translate them from their bodies, or \
+         as opaque definitions if they have none. `PATTERN::*` selects every \
+         builtin whose name starts with PATTERN (`core::*`: the whole crate \
+         `core`). Can be repeated." );
       ( "-print-unknown-externals",
         Arg.Set print_unknown_externals,
         " Print all the external definitions which are not listed in the \
@@ -551,12 +558,16 @@ let () =
 
   (* If running in parallel mode there can be racing conditions on the memoized
      elements. Precompute them so that it doesn't happen. *)
+  (match ExtractBuiltinFilter.check_filters () with
+  | Ok () -> ()
+  | Error msg -> fail_with_error_no_doc msg);
   let _ = ExtractBuiltin.builtin_globals_map () in
   let _ = ExtractBuiltin.builtin_types_map () in
   let _ = ExtractBuiltin.builtin_trait_decls_map () in
   let _ = ExtractBuiltin.builtin_trait_impls_map () in
   let _ = ExtractBuiltin.builtin_funs_map () in
   let _ = ExtractBuiltin.builtin_fun_effects_map () in
+  ExtractBuiltinFilter.warn_unused_filters ();
 
   (* Retrieve and check the filename *)
   let filename =

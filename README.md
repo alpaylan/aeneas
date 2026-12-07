@@ -173,6 +173,26 @@ command `make extract-lean-std`. This command will build the Lean library for Ae
 collect those definitions, and regenerate the `src/extract/ExtractBuiltinLean.ml` file,
 which provides information about those models.
 
+### Translating library items from their source instead of the models
+
+Aeneas maps every item whose name matches one of its builtin models to that model, even when
+the crate contains the item's body (for instance with Charon's `--extract-opaque-bodies`).
+The option `-no-builtin FILTER` (which can be repeated) turns this off for the builtins that
+`FILTER` selects: the matching items are then translated like the crate's own items, from
+their bodies, or as external definitions if they have none.
+- `-no-builtin PATTERN` selects the builtin whose name pattern is `PATTERN`, for instance
+  `-no-builtin 'core::num::{u32}::checked_add'`.
+- `-no-builtin 'PATTERN::*'` selects every builtin whose name pattern starts with `PATTERN`:
+  `-no-builtin 'core::num::*'` selects the integer methods and constants, and
+  `-no-builtin 'core::*'` every builtin of the crate `core`.
+- Omitted generic arguments match any generic arguments (`core::clone::Clone` selects the
+  trait and its builtin implementations `core::clone::Clone<u32>`, ...), and `_` matches any
+  path element.
+
+Aeneas prints how many builtins each table lost, and warns about filters which select none.
+Select a trait together with its implementations (a `::*` filter on the trait's module does),
+otherwise the translated trait and the remaining models of its implementations disagree.
+
 Note that Aeneas automatically introduces the `rust_type`, etc. attributes when
 listing the missing external definitions in the `TypesExternal.lean`, etc. files:
 the user just needs to copy/paste those definitions and fill in the holes. Also note that

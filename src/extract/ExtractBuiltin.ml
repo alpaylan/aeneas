@@ -50,7 +50,10 @@ let mk_builtin_globals_map () : Pure.builtin_global_info NameMatcherMap.t =
     (List.map
        (fun (info : Pure.builtin_global_info) ->
          (parse_pattern info.rust_name, info))
-       (builtin_globals ()))
+       (ExtractBuiltinFilter.filter_table "globals"
+          (fun (info : Pure.builtin_global_info) ->
+            parse_pattern info.rust_name)
+          (builtin_globals ())))
 
 let builtin_globals_map = mk_memoized mk_builtin_globals_map
 
@@ -176,7 +179,9 @@ let mk_builtin_types_map () =
   NameMatcherMap.of_list
     (List.map
        (fun (info : Pure.builtin_type_info) -> (info.rust_name, info))
-       (builtin_types ()))
+       (ExtractBuiltinFilter.filter_table "types"
+          (fun (info : Pure.builtin_type_info) -> info.rust_name)
+          (builtin_types ())))
 
 let builtin_types_map = mk_memoized mk_builtin_types_map
 
@@ -327,7 +332,9 @@ let mk_builtin_trait_decls_map () =
   NameMatcherMap.of_list
     (List.map
        (fun (info : Pure.builtin_trait_decl_info) -> (info.rust_name, info))
-       (builtin_trait_decls_info ()))
+       (ExtractBuiltinFilter.filter_table "trait declarations"
+          (fun (info : Pure.builtin_trait_decl_info) -> info.rust_name)
+          (builtin_trait_decls_info ())))
 
 let builtin_trait_decls_map = mk_memoized mk_builtin_trait_decls_map
 
@@ -494,7 +501,11 @@ let builtin_trait_impls_info () : (pattern * Pure.builtin_trait_impl_info) list
       all_int_names
 
 let mk_builtin_trait_impls_map () =
-  let m = NameMatcherMap.of_list (builtin_trait_impls_info ()) in
+  let m =
+    NameMatcherMap.of_list
+      (ExtractBuiltinFilter.filter_table "trait implementations" fst
+         (builtin_trait_impls_info ()))
+  in
   [%ltrace NameMatcherMap.to_string (fun _ -> "...") m];
   m
 
@@ -935,7 +946,8 @@ let builtin_funs : unit -> (pattern * Pure.builtin_fun_info) list =
             d.methods)
         trait_decls
     in
-    funs @ List.concat default_methods
+    ExtractBuiltinFilter.filter_table "functions" fst
+      (funs @ List.concat default_methods)
   in
   mk_memoized mk
 

@@ -90,6 +90,11 @@ let print_error_emitters = ref false
     functions *)
 let print_unknown_externals = ref false
 
+(** The [-no-builtin] filters, in reverse order (see {!ExtractBuiltinFilter}).
+    The builtin definitions they select are not substituted: the items are
+    translated from their bodies, or as opaque definitions. *)
+let no_builtin_filters : string list ref = ref []
+
 (** {1 Interpreter} *)
 
 (** Activate the sanity checks, and in particular the invariant checks that are

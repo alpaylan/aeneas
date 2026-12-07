@@ -121,7 +121,7 @@ theorem shiftLoc_locates {loc : Loc} {n : ℕ} {t : ℝ} (h : loc.Locates n t) (
     simp only [c0.ne', c, reduceIte]
     rw [Loc.Locates.scale hpos]; simp only
     cases loc <;> simp only [Loc.Locates] at h
-    all_goals first | linarith | (constructor <;> linarith)
+    all_goals constructor <;> linarith
   · have cR : (r : ℝ) = 2 ^ (k - 1) := by subst c; push_cast; ring
     simp only [c, lt_irrefl, reduceIte, Nat.pos_iff_ne_zero.mp (Nat.two_pow_pos _)]
     cases loc <;> simp only [reduceIte, reduceCtorEq] <;>
@@ -132,7 +132,7 @@ theorem shiftLoc_locates {loc : Loc} {n : ℕ} {t : ℝ} (h : loc.Locates n t) (
     simp only [c0, c.ne', not_lt.mpr c.le, reduceIte]
     rw [Loc.Locates.scale hpos]; simp only
     cases loc <;> simp only [Loc.Locates] at h
-    all_goals first | linarith | (constructor <;> linarith)
+    all_goals constructor <;> linarith
 
 /-- A grid point rounds to itself in every mode. -/
 theorem gridRound_natCast (mode : Mode) (sign : Bool) (n : ℕ) : gridRound mode sign n = n := by

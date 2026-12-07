@@ -9,6 +9,7 @@ public import Aeneas.Std.Float.Spec.Ops
 public import Aeneas.Std.Float.Spec.Fields
 public import Aeneas.Std.Float.Spec.Encode
 public import Aeneas.Std.Float.Spec.Correct
+public import Aeneas.Std.Float.Spec.Zeros
 
 /-!
 # The IEEE core, specified over the reals (lemma library)
@@ -23,6 +24,8 @@ Mathlib, says what it computes:
 - `Exact`, `DivSqrt`, `Isqrt`: every exact operation is exact, or correctly located with enough
   guard bits; `isqrt n = Nat.sqrt n`;
 - `Ops`: **every operation is `roundReal` of its real result** (`add_eq`, …, `toInt_eq`);
+- `Zeros`: exact zero results and their signs (IEEE §6.3), division by zero, `0/0`, `√` of a
+  negative;
 - `Fields`, `Encode`, `Correct`: **`roundReal` is the correctly rounded value** in every mode,
   with overflow, underflow and signed zeros (`roundReal_rdn`, `roundReal_rup`,
   `roundReal_rtz_eq`, `roundReal_nearest`, `roundReal_nearest_inf`, the tie rules and

@@ -2,6 +2,7 @@ module
 public import Aeneas.Std.Float.Rust
 public import Aeneas.Std.Float.Rust.Result
 public import Aeneas.Std.Float.Glue.Casts
+public import Aeneas.Std.Float.Glue.Consts
 public import Aeneas.Std.Float.Glue.Libm
 public import Aeneas.Std.Float.Glue.Methods
 public import Aeneas.Std.Float.Glue.Traits

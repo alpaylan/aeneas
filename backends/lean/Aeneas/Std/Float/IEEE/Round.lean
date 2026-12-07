@@ -69,24 +69,30 @@ def overflow (mode : Mode) (s : Bool) : IEEEFloat e m :=
   | .rup        => if s then maxFinite s else inf s
   | .rdn        => if s then inf s else maxFinite s
 
-/-- Round a located value into the format.
-- The quantum `q` is the larger of the quantum of the leading bit at precision `m + 1`, and the
-  subnormal quantum.
+/-- The quantum of a value whose leading bit has exponent `lead`: that of precision `m + 1`, but
+never below the subnormal quantum. -/
+def quantum (lead : Int) : Int := max (lead - m) (qmin e m)
+
+/-- Encode `(-1)^s · n · 2^q`, a magnitude already rounded at the quantum `q = quantum lead`.
 - A carry to `2^(m+1)` renormalises to the next binade.
 - A magnitude below `2^m` is subnormal (or zero, keeping the sign).
+- A biased exponent past the largest finite one overflows, as the mode says. -/
+def encode (mode : Mode) (s : Bool) (n : Nat) (q : Int) : IEEEFloat e m :=
+  let (n, q) := if n = 2 ^ (m + 1) then (2 ^ m, q + 1) else (n, q)
+  if n < 2 ^ m then
+    ofFields s 0 n
+  else
+    let bexp := (q - qmin e m + 1).toNat
+    if bexp ≥ expSpecial e then overflow mode s
+    else ofFields s bexp (n - 2 ^ m)
+
+/-- Round a located value into the format: pick the quantum from the leading bit, round to it
+with `roundAt`, and encode.
 
 Precondition: `x.mant > 0` and `x.Guarded (m + 1)`. -/
 def roundLocated (mode : Mode) (x : Located) : IEEEFloat e m :=
-  let lead : Int := (log2 x.mant : Int) + x.ex
-  let q := max (lead - m) (qmin e m)
-  let n := roundAt mode q x
-  let (n, q) := if n = 2 ^ (m + 1) then (2 ^ m, q + 1) else (n, q)
-  if n < 2 ^ m then
-    ofFields x.sign 0 n
-  else
-    let bexp := (q - qmin e m + 1).toNat
-    if bexp ≥ expSpecial e then overflow mode x.sign
-    else ofFields x.sign bexp (n - 2 ^ m)
+  let q := quantum (e := e) (m := m) ((log2 x.mant : Int) + x.ex)
+  encode mode x.sign (roundAt mode q x) q
 
 /-- **The** rounding function. NaN results are the canonical quiet NaN. -/
 def round (mode : Mode) : Ext → IEEEFloat e m

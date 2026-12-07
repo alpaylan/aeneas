@@ -10,8 +10,8 @@ well-founded recursion, which the kernel does not reduce well.
 
 Starting from `x₀ = 2^(⌊log₂ n⌋/2 + 1) > √n`, the iterates decrease strictly until they reach
 `⌊√n⌋`, and the first non-decreasing step stops there. The error at least halves on every step,
-so `log₂ n + 4` steps is more fuel than is ever needed. The fuel bound is tested exhaustively and
-on random large inputs in the L2a harness; its proof belongs to the lemma library (M2).
+so `log₂ n + 4` steps is more fuel than is ever needed. `Spec/Isqrt.lean` proves it:
+`isqrt_eq : isqrt n = Nat.sqrt n`.
 -/
 
 namespace Aeneas.Std.IEEE

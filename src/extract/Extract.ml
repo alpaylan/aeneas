@@ -608,6 +608,11 @@ let extract_unop (span : Meta.span)
 let extract_binop (span : Meta.span) (ctx : extraction_ctx)
     (extract_expr : inside:bool -> texpr -> unit) (fmt : F.formatter)
     ~(inside : bool) (binop : binop) (arg0 : texpr) (arg1 : texpr) : unit =
+  (* The invariant of [Eq] and [Ne]: they denote structural equality, so they
+     are never applied to floats (whose [==] is [FCmp FEq]) *)
+  (match binop with
+  | Eq ty | Ne ty -> [%sanity_check] span (eq_is_structural ty)
+  | _ -> ());
   if inside then F.pp_print_string fmt "(";
   (* Some binary operations have a special notation depending on the backend *)
   (match (backend (), binop) with

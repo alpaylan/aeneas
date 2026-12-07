@@ -363,6 +363,7 @@ and translate_target_dispatch (input_svs : V.symbolic_value list)
       { e = Const (VPureString target_name); ty = str_ty }
     in
     let bool_ty = TLiteral TBool in
+    [%sanity_check] span (eq_is_structural str_ty);
     let eq_qualif : qualif =
       { id = FunOrOp (Binop (Eq str_ty)); generics = empty_generic_args }
     in
@@ -719,9 +720,11 @@ and translate_function_call_aux (call : S.call) (e : S.expr) (ctx : bs_ctx) :
                   else BitOr (get_single_int_ty ())
               | Expressions.Eq ->
                   [%sanity_check] ctx.span (arg0.ty = arg1.ty);
+                  [%sanity_check] ctx.span (eq_is_structural arg0.ty);
                   Eq arg0.ty
               | Expressions.Ne ->
                   [%sanity_check] ctx.span (arg0.ty = arg1.ty);
+                  [%sanity_check] ctx.span (eq_is_structural arg0.ty);
                   Ne arg0.ty
               | Expressions.Lt -> Lt (get_single_lit_ty ())
               | Expressions.Le -> Le (get_single_lit_ty ())

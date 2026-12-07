@@ -978,6 +978,29 @@ let ty_as_float_opt (t : ty) : float_type option =
   | TLiteral (TFloat fty) -> Some fty
   | _ -> None
 
+(** Whether a type mentions a float type *)
+let ty_mentions_float (ty : ty) : bool =
+  let visitor =
+    object
+      inherit [_] iter_ty
+      method! visit_TFloat _ _ = raise Utils.Found
+    end
+  in
+  try
+    visitor#visit_ty () ty;
+    false
+  with Utils.Found -> true
+
+(** Whether Rust's [==] on the type [ty] is structural (propositional) equality:
+    this is the invariant of [Pure.Eq] and [Pure.Ne].
+
+    It is false for floats, whose [==] is IEEE equality ([-0.0 == +0.0] and
+    [NaN != NaN]): float equality is [FCmp FEq]. It is false, conservatively,
+    for every type that mentions a float type. [Eq] is only built for the
+    operands of Rust's primitive [==] (literal types) and for [str], so ADT
+    definitions need not be unfolded. *)
+let eq_is_structural (ty : ty) : bool = not (ty_mentions_float ty)
+
 let mk_result_ty (ty : ty) : ty =
   TAdt (TBuiltin TResult, mk_generic_args_from_types [ ty ])
 

@@ -625,8 +625,8 @@ and translate_function_call_aux (call : S.call) (e : S.expr) (ctx : bs_ctx) :
                 | TScalar src_ty -> src_ty
                 | _ -> [%internal_error] ctx.span
               in
-              let src_ty = translate_literal_type src_ty in
-              let tgt_ty = translate_literal_type tgt_ty in
+              let src_ty = translate_literal_type (Some ctx.span) src_ty in
+              let tgt_ty = translate_literal_type (Some ctx.span) tgt_ty in
               (CastLit (src_ty, tgt_ty), not (Config.backend () = Lean))
           | CastRawPtr tgt_ty ->
               (* We only support casts between pointers to literal types for now *)
@@ -648,8 +648,8 @@ and translate_function_call_aux (call : S.call) (e : S.expr) (ctx : bs_ctx) :
               in
               let src_ty, src_mut = get_ty arg_ty in
               let tgt_ty, tgt_mut = get_ty tgt_ty in
-              let src_ty = translate_literal_type src_ty in
-              let tgt_ty = translate_literal_type tgt_ty in
+              let src_ty = translate_literal_type (Some ctx.span) src_ty in
+              let tgt_ty = translate_literal_type (Some ctx.span) tgt_ty in
               (CastRawPtr ((src_ty, src_mut), (tgt_ty, tgt_mut)), true)
           | CastPtrExposeProvenance _ ->
               [%craise] ctx.span "Unsupported: pointer to address casts"
@@ -1588,7 +1588,9 @@ and translate_expansion (p : S.mplace option) (sv : V.symbolic_value)
       let branches = List.map translate_branch branches in
       let otherwise = translate_expr otherwise ctx in
       let pat_ty =
-        TLiteral (translate_literal_type (TypesUtils.integer_as_scalar int_ty))
+        TLiteral
+          (translate_literal_type (Some ctx.span)
+             (TypesUtils.integer_as_scalar int_ty))
       in
       let otherwise_pat : tpat = { pat = PIgnored; ty = pat_ty } in
       let otherwise : match_branch =

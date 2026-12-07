@@ -636,6 +636,17 @@ let eval_two_operands (config : config) (span : Meta.span) (op1 : operand)
   in
   (res, ctx, cc)
 
+(** The concrete interpreter does not model floats: their operators are only
+    translated (symbolic mode). Checked on the operand and result types of every
+    concrete operator, before any computation: in particular, the concrete [==]
+    is structural and must never be applied to floats. *)
+let check_no_float_concrete (span : Meta.span) (ty : ty) : unit =
+  match ty with
+  | TScalar (TFloat _) ->
+      [%craise] span
+        "Floating-point numbers are not supported by the concrete interpreter"
+  | _ -> ()
+
 let eval_unary_op_concrete (config : config) (span : Meta.span) (unop : unop)
     (op : operand) (ctx : eval_ctx) :
     (tvalue, eval_error) result
@@ -643,6 +654,10 @@ let eval_unary_op_concrete (config : config) (span : Meta.span) (unop : unop)
     * (SymbolicAst.expr -> SymbolicAst.expr) =
   (* Evaluate the operand *)
   let v, ctx, cc = eval_operand config span op ctx in
+  check_no_float_concrete span v.ty;
+  (match unop with
+  | Cast (CastScalar tgt_ty) -> check_no_float_concrete span (TScalar tgt_ty)
+  | _ -> ());
   let min_ptr_size = get_target_min_ptr_size ctx.crate in
   let r =
     match (unop, v.value) with
@@ -996,6 +1011,10 @@ let eval_unary_op_symbolic (config : config) (span : Meta.span) (unop : unop)
             let _ = cast_unsize_to_modified_fields span ctx ty0 ty1 in
             ty1
         | Cast (CastRawPtr tgt_ty), _ -> tgt_ty
+        | Cast (CastTransmute _), _ ->
+            (* Like in the translation to pure: transmute is not modelled (the
+               float bit casts are [to_bits]/[from_bits]) *)
+            [%craise] span "Unsupported: transmute"
         | _ ->
             [%craise] span
               ("Invalid input for unop: " ^ unop_to_string ctx unop ^ " on "
@@ -1163,6 +1182,8 @@ let eval_binary_op_concrete (config : config) (span : Meta.span) (binop : binop)
     * (SymbolicAst.expr -> SymbolicAst.expr) =
   (* Evaluate the operands *)
   let (v1, v2), ctx, cc = eval_two_operands config span op1 op2 ctx in
+  check_no_float_concrete span v1.ty;
+  check_no_float_concrete span v2.ty;
   (* Compute the result of the binop *)
   let r = eval_binary_op_concrete_compute span binop v1 v2 ctx in
   (* Return *)

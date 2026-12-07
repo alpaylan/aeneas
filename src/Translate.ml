@@ -1444,9 +1444,16 @@ let extract_file (config : gen_config) (ctx : gen_ctx) (fi : extract_file_info)
       (* The functions Rust leaves to libm are the fields of a class: Lean
          adds the instance argument only to the definitions which use it
          (transitively), so the definitions without transcendentals keep their
-         signatures *)
-      if crate_mentions_float ctx then
-        Printf.fprintf out "\nvariable [Aeneas.Std.Libm]\n"
+         signatures. The library never provides a global instance (claims
+         quantify over every libm), which Mathlib's [concreteInstances] linter
+         would ask for at each such definition. A Rust variable named [nan] is
+         common in float code: it is a local variable, which the
+         [constructorNameAsVariable] linter would flag as resembling the
+         constructor [FScalar.nan]. *)
+      if crate_mentions_float ctx then (
+        Printf.fprintf out "\nset_option linter.concreteInstances false\n";
+        Printf.fprintf out "set_option linter.constructorNameAsVariable false\n";
+        Printf.fprintf out "variable [Aeneas.Std.Libm]\n")
   | HOL4 ->
       Printf.fprintf out "open primitivesLib divDefLib\n";
       (* Add the custom imports and includes *)

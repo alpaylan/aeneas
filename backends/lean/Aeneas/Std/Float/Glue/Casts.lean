@@ -1,6 +1,7 @@
 module
 public import Aeneas.Std.Scalar.Core
 public import Aeneas.Std.Float.Rust.Casts
+public import Aeneas.Std.Float.Rust.Result
 @[expose] public section
 
 /-!
@@ -11,6 +12,13 @@ integer → float is `FScalar.ofUScalar .F64 x` / `FScalar.ofIScalar .F64 x`, an
 is `FScalar.toUScalarSat .U8 x` / `FScalar.toIScalarSat .I32 x`. The last four are defined here,
 over the Rust float layer's `ofInt` and `toIntSat` (`Float/Rust/Casts.lean`), with the bounds of
 the integer type. All of them are pure: Rust's `as` never panics.
+
+The methods of the sealed trait `FloatToInt` (`Glue/Traits.lean`) are defined here too:
+`to_int_unchecked`, over the Rust float layer's `toIntUnchecked` (undefined behaviour outside the
+range of the integer type), and `to_int_checked`, which is `some` exactly where
+`to_int_unchecked` is defined. Rust's body checks `LOW_THRESHOLD < x < HIGH_THRESHOLD`, with the
+thresholds the first floats outside the range (core/src/convert/num.rs): these are the finite
+floats whose truncation lies in the range.
 -/
 
 namespace Aeneas.Std.FScalar
@@ -36,5 +44,36 @@ value is in `[-2^(n-1), 2^(n-1) - 1]`, so `BitVec.ofInt` keeps it exactly. -/
 def toIScalarSat (ity : IScalarTy) (x : FScalar fty) : IScalar ity :=
   let (lo, hi) := intBounds true ity.numBits
   ⟨BitVec.ofInt ity.numBits (toIntSat lo hi x)⟩
+
+/-- `x.to_int_unchecked::<ity>()` for an unsigned integer type, in the Rust float layer's
+`Outcome`: undefined behaviour unless the truncation of `x` is in the range of `ity`. -/
+def toUScalarOutcome (ity : UScalarTy) (x : FScalar fty) : Outcome (UScalar ity) :=
+  let (lo, hi) := intBounds false ity.numBits
+  (fun z => ⟨BitVec.ofNat ity.numBits z.toNat⟩) <$> toIntUnchecked lo hi x
+
+/-- `x.to_int_unchecked::<ity>()` for a signed integer type, in `Outcome`. -/
+def toIScalarOutcome (ity : IScalarTy) (x : FScalar fty) : Outcome (IScalar ity) :=
+  let (lo, hi) := intBounds true ity.numBits
+  (fun z => ⟨BitVec.ofInt ity.numBits z⟩) <$> toIntUnchecked lo hi x
+
+/-- `x.to_int_unchecked::<ity>()` for an unsigned integer type. -/
+def toUScalarUnchecked (ity : UScalarTy) (x : FScalar fty) : Result (UScalar ity) :=
+  (toUScalarOutcome ity x).toResult
+
+/-- `x.to_int_unchecked::<ity>()` for a signed integer type. -/
+def toIScalarUnchecked (ity : IScalarTy) (x : FScalar fty) : Result (IScalar ity) :=
+  (toIScalarOutcome ity x).toResult
+
+/-- `FloatToInt::<ity>::to_int_checked(x)` for an unsigned integer type. -/
+def toUScalarChecked (ity : UScalarTy) (x : FScalar fty) : Option (UScalar ity) :=
+  match toUScalarOutcome ity x with
+  | .ok v => some v
+  | _ => none
+
+/-- `FloatToInt::<ity>::to_int_checked(x)` for a signed integer type. -/
+def toIScalarChecked (ity : IScalarTy) (x : FScalar fty) : Option (IScalar ity) :=
+  match toIScalarOutcome ity x with
+  | .ok v => some v
+  | _ => none
 
 end Aeneas.Std.FScalar

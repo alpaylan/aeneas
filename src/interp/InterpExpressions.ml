@@ -116,6 +116,9 @@ let literal_to_tvalue (span : Meta.span) (ty : scalar_type) (cv : literal)
       [%sanity_check] span (int_ty = sv_ty);
       [%sanity_check] span (check_integer_value_in_range min_ptr_size sv);
       { value = VLiteral (VScalar sv); ty = TScalar ty }
+  | TFloat fty, VFloat fv when fv.float_ty = fty ->
+      (* The value is carried by its bits, which are never interpreted here *)
+      { value = VLiteral (VFloat fv); ty = TScalar ty }
   (* Remaining cases (invalid) *)
   | _, _ -> [%craise] span "Improperly typed constant value"
 

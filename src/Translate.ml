@@ -1402,6 +1402,10 @@ let extract_file (config : gen_config) (ctx : gen_ctx) (fi : extract_file_info)
         Printf.fprintf out "@[expose] public section\n";
       (* Always open the Primitives namespace *)
       Printf.fprintf out "open Aeneas Aeneas.Std Result ControlFlow Error\n";
+      (* An unknown identifier is an error, never an implicit variable: with
+         [autoImplicit], a type the library does not define silently becomes a
+         universally quantified variable (see AeneasVerif/aeneas#828) *)
+      Printf.fprintf out "set_option autoImplicit false\n";
       (* Silence the linters which would fire on generated code. *)
       List.iter
         (fun option -> Printf.fprintf out "set_option %s false\n" option)

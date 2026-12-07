@@ -191,3 +191,8 @@ let mk_trait_impl ?(keep_params : bool list option = None)
     (extract_name : string) : pattern * Pure.builtin_trait_impl_info =
   let rust_name = parse_pattern rust_name in
   (rust_name, { extract_name; keep_params; keep_trait_clauses })
+
+(** A global (`rust_const` in the Lean library). *)
+let mk_global ?(can_fail = true) (rust_name : string) (extract_name : string) :
+    Pure.builtin_global_info =
+  { rust_name; extract_name; can_fail }

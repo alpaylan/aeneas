@@ -907,8 +907,26 @@ let unop_to_string (env : fmt_env) (unop : unop) : string =
   match unop with
   | Not _ -> "¬"
   | Neg _ -> "-"
+  | FNeg fty -> "-::<" ^ float_type_to_string fty ^ ">"
   | Cast kind -> cast_kind_to_string env kind
   | ArrayToSlice -> "array_to_slice"
+
+let float_binop_to_string (op : float_binop) : string =
+  match op with
+  | FAdd -> "+"
+  | FSub -> "-"
+  | FMul -> "*"
+  | FDiv -> "/"
+  | FRem -> "%"
+
+let float_cmp_to_string (cmp : float_cmp) : string =
+  match cmp with
+  | FEq -> "=="
+  | FNe -> "!="
+  | FLt -> "<"
+  | FLe -> "<="
+  | FGt -> ">"
+  | FGe -> ">="
 
 let binop_to_string (env : fmt_env) (binop : binop) =
   let int_ty_to_string int_ty = "::<" ^ integer_type_to_string int_ty ^ ">" in
@@ -952,6 +970,11 @@ let binop_to_string (env : fmt_env) (binop : binop) =
   | BoolAnd -> "&&"
   | BoolOr -> "||"
   | BoolXor -> "^^"
+  | FBinop (op, fty) ->
+      "float" ^ float_binop_to_string op ^ "::<" ^ float_type_to_string fty
+      ^ ">"
+  | FCmp (cmp, fty) ->
+      "float" ^ float_cmp_to_string cmp ^ "::<" ^ float_type_to_string fty ^ ">"
 
 let fun_or_op_id_to_string (env : fmt_env) (fun_id : fun_or_op_id) : string =
   match fun_id with

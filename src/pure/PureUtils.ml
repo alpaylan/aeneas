@@ -967,6 +967,17 @@ let literal_as_integer (literal : literal_type) : integer_type =
   | TUInt ty -> Unsigned ty
   | _ -> raise (Failure "Unreachable")
 
+let literal_type_is_float (t : literal_type) : bool =
+  match t with
+  | TFloat _ -> true
+  | _ -> false
+
+(** The float type of [t], if [t] is a float type *)
+let ty_as_float_opt (t : ty) : float_type option =
+  match t with
+  | TLiteral (TFloat fty) -> Some fty
+  | _ -> None
+
 let mk_result_ty (ty : ty) : ty =
   TAdt (TBuiltin TResult, mk_generic_args_from_types [ ty ])
 
@@ -2872,7 +2883,7 @@ let binop_can_fail : binop -> bool = function
   | Mul (OWrap, _)
   | Shl (OWrap, _, _)
   | Shr (OWrap, _, _)
-  | BoolAnd | BoolOr | BoolXor | Cmp _ -> false
+  | BoolAnd | BoolOr | BoolXor | Cmp _ | FBinop _ | FCmp _ -> false
   | Div _ | Rem _ | Add _ | Sub _ | Mul _ | Shl _ | Shr _ -> true
 
 let mk_bool_not (b : texpr) : texpr =

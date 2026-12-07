@@ -9,6 +9,38 @@ open SymbolicToPureAbs
 (** The local logger *)
 let log = Logging.symbolic_to_pure_expressions_log
 
+(** Rust's binary operators on floats.
+
+    Returns [None] if the operands are not floats. Float arithmetic never fails
+    (a NaN result is a value), so Charon's overflow mode (which it sets to [UB]
+    for [/] and [%]) is meaningless here and is ignored. Rust's [==] and [!=] on
+    floats are IEEE comparisons, never structural equality: they become [FCmp],
+    not [Eq] (see the invariant of [Pure.Eq]). *)
+let translate_float_binop (span : Meta.span) (binop : E.binop) (arg0 : texpr)
+    (arg1 : texpr) : binop option =
+  match (ty_as_float_opt arg0.ty, ty_as_float_opt arg1.ty) with
+  | None, None -> None
+  | Some fty, Some fty1 when fty = fty1 ->
+      let op =
+        match binop with
+        | E.Add _ -> FBinop (FAdd, fty)
+        | E.Sub _ -> FBinop (FSub, fty)
+        | E.Mul _ -> FBinop (FMul, fty)
+        | E.Div _ -> FBinop (FDiv, fty)
+        | E.Rem _ -> FBinop (FRem, fty)
+        | E.Eq -> FCmp (FEq, fty)
+        | E.Ne -> FCmp (FNe, fty)
+        | E.Lt -> FCmp (FLt, fty)
+        | E.Le -> FCmp (FLe, fty)
+        | E.Gt -> FCmp (FGt, fty)
+        | E.Ge -> FCmp (FGe, fty)
+        | E.BitXor | E.BitAnd | E.BitOr | E.Shl _ | E.Shr _ | E.Cmp ->
+            (* Rust has no such operator on floats *)
+            [%internal_error] span
+      in
+      Some op
+  | _ -> [%internal_error] span
+
 let translate_fn_ptr_kind (ctx : bs_ctx) (id : A.fn_ptr_kind) : fn_ptr_kind =
   match id with
   | T.Fun fun_id -> FunId fun_id
@@ -560,19 +592,23 @@ and translate_function_call_aux (call : S.call) (e : S.expr) (ctx : bs_ctx) :
     | S.Unop (E.Neg overflow) -> (
         match args with
         | [ arg ] ->
-            let int_ty = ty_as_integer ctx.span arg.ty in
-            (* Note that negation can lead to an overflow and thus fail (it
-             * is thus monadic) *)
+            let unop, can_fail =
+              match ty_as_float_opt arg.ty with
+              | Some fty ->
+                  (* Float negation flips the sign bit: it cannot fail
+                     (Charon's overflow mode is meaningless for floats) *)
+                  (FNeg fty, false)
+              | None ->
+                  (* Note that integer negation can lead to an overflow and
+                     thus fail (it is thus monadic) *)
+                  (Neg (ty_as_integer ctx.span arg.ty), overflow <> OWrap)
+            in
             let effect_info =
-              {
-                can_fail = overflow <> OWrap;
-                can_diverge = false;
-                is_rec = false;
-              }
+              { can_fail; can_diverge = false; is_rec = false }
             in
             let ctx, dest = fresh_var_for_symbolic_value call.dest ctx in
             let dest = mk_tpat_from_fvar dest_mplace dest in
-            (ctx, Unop (Neg int_ty), effect_info, args, [], dest)
+            (ctx, Unop unop, effect_info, args, [], dest)
         | _ -> [%craise] ctx.span "Unreachable")
     | S.Unop (E.Cast kind) -> begin
         let arg_ty =
@@ -650,14 +686,7 @@ and translate_function_call_aux (call : S.call) (e : S.expr) (ctx : bs_ctx) :
                 texpr_to_string ctx e ^ " : " ^ pure_ty_to_string ctx e.ty)
               args];
         match args with
-        | [ arg0; arg1 ] ->
-            let effect_info =
-              {
-                can_fail = ExpressionsUtils.binop_can_fail binop;
-                can_diverge = false;
-                is_rec = false;
-              }
-            in
+        | [ arg0; arg1 ] -> (
             let ctx, dest = fresh_var_for_symbolic_value call.dest ctx in
             let dest = mk_tpat_from_fvar dest_mplace dest in
             let get_single_int_ty () =
@@ -677,7 +706,7 @@ and translate_function_call_aux (call : S.call) (e : S.expr) (ctx : bs_ctx) :
                 "Comparisons of chars are only supported by the Lean backend";
               lit_ty0
             in
-            let binop =
+            let translate_integer_binop () =
               match binop with
               | Expressions.BitXor ->
                   if arg0.ty = TLiteral TBool then BoolXor
@@ -713,7 +742,22 @@ and translate_function_call_aux (call : S.call) (e : S.expr) (ctx : bs_ctx) :
                   Shr (om, ty0, ty1)
               | Expressions.Cmp -> Cmp (get_single_int_ty ())
             in
-            (ctx, Binop binop, effect_info, args, [], dest)
+            let mk_effect_info can_fail =
+              { can_fail; can_diverge = false; is_rec = false }
+            in
+            match translate_float_binop ctx.span binop arg0 arg1 with
+            | Some binop ->
+                (ctx, Binop binop, mk_effect_info false, args, [], dest)
+            | None ->
+                let effect_info =
+                  mk_effect_info (ExpressionsUtils.binop_can_fail binop)
+                in
+                ( ctx,
+                  Binop (translate_integer_binop ()),
+                  effect_info,
+                  args,
+                  [],
+                  dest ))
         | _ -> [%craise] ctx.span "Unreachable")
   in
   let func = { id = FunOrOp fun_id; generics } in

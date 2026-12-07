@@ -983,6 +983,9 @@ let eval_unary_op_symbolic (config : config) (span : Meta.span) (unop : unop)
         | Not, (TScalar (TInteger (Unsigned _)) as lty) -> lty
         | Neg OPanic, (TScalar (TInteger (Signed _)) as lty) -> lty
         | Neg OPanic, (TScalar (TInteger (Unsigned _)) as lty) -> lty
+        | Neg _, (TScalar (TFloat _) as lty) ->
+            (* Float negation: Charon's overflow mode is meaningless *)
+            lty
         | Cast (CastScalar tgt_ty), _ -> TScalar tgt_ty
         | Cast (CastUnsize (ty1, _, _)), ty0 ->
             (* If the following function succeeds, then it means the cast is well-formed
@@ -1191,6 +1194,14 @@ let eval_binary_op_symbolic (config : config) (span : Meta.span) (binop : binop)
       | TScalar TChar, TScalar TChar
         when binop = Lt || binop = Le || binop = Ge || binop = Gt ->
           TScalar TBool
+      | TScalar (TFloat fty1), TScalar (TFloat fty2) -> (
+          (* Float operators: comparisons and arithmetic (Charon's overflow
+             mode is meaningless for floats) *)
+          [%sanity_check] span (fty1 = fty2);
+          match binop with
+          | Lt | Le | Ge | Gt -> TScalar TBool
+          | Div _ | Rem _ | Add _ | Sub _ | Mul _ -> TScalar (TFloat fty1)
+          | _ -> [%craise] span "Invalid inputs for binop")
       | TScalar lty1, TScalar lty2
         when scalar_type_is_integer lty1 && scalar_type_is_integer lty2 -> (
           let int_ty1, int_ty2 = (ty_as_integer v1.ty, ty_as_integer v2.ty) in

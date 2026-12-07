@@ -57,4 +57,21 @@ allowed behaviour produces it. -/
 def choose {α} [DecidableEq α] (c : α) (cs : List α) : Outcome α :=
   if cs.all (· = c) then .ok c else .nondet
 
+/-- `choose` is sound: when it predicts a value, every candidate is that value. -/
+theorem choose_ok {α} [DecidableEq α] {c : α} {cs : List α} {a : α} (h : choose c cs = .ok a) :
+    ∀ x ∈ c :: cs, x = a := by
+  unfold choose at h
+  split at h
+  · next hall =>
+    cases h
+    intro x hx
+    cases hx with
+    | head => rfl
+    | tail _ hx => simpa using List.all_eq_true.mp hall x hx
+  · cases h
+
+/-- `choose` of equal candidates predicts their value. -/
+theorem choose_same {α} [DecidableEq α] (c : α) (n : Nat) : choose c (List.replicate n c) = .ok c := by
+  simp [choose]
+
 end Aeneas.Std

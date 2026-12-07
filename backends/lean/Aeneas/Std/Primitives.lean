@@ -44,6 +44,11 @@ inductive Error where
    | maximumSizeExceeded: Error
    | panic: Error
    | undef: Error
+   /-- Rust leaves the result to a nondeterministic choice that the model does not resolve: the
+   model makes no prediction (for example the bits of a NaN produced by float arithmetic, or
+   `f32::max(0.0, -0.0)`). Like `undef`, it is never evidence that two executions agree
+   (`Result.Agree` in `Float/Rust/Result.lean`). -/
+   | nondeterministic: Error
 deriving Repr, BEq
 
 open Error

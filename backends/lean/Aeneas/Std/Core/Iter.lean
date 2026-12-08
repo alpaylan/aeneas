@@ -665,6 +665,35 @@ def core.ops.range.RangeInclusive.is_empty {Idx : Type _} (inst : core.cmp.Parti
     let startLeEnd ← inst.le self.start self.«end»
     pure (not startLeEnd)
 
+/-- `Range<Idx>::contains` (`range.rs:126`) is `RangeBounds::contains` (`range.rs:885`) on the
+    bounds `Included(start)` and `Excluded(end)`:
+    ```rust
+    (match self.start_bound() { Included(start) => start <= item, .. })
+        && (match self.end_bound() { Excluded(end) => item < end, .. })
+    ```
+    `start <= item` is `Idx: PartialOrd<U>`, `item < end` is `U: PartialOrd<Idx>`; `&&`
+    short-circuits. -/
+@[rust_fun "core::ops::range::{core::ops::range::Range<@Idx>}::contains"]
+def core.ops.range.Range.contains {Idx U : Type _}
+    (_ : core.cmp.PartialOrd Idx Idx) (idxU : core.cmp.PartialOrd Idx U)
+    (uIdx : core.cmp.PartialOrd U Idx)
+    (self : core.ops.range.Range Idx) (item : U) : Result Bool := do
+  let startLe ← idxU.le self.start item
+  if startLe then uIdx.lt item self.«end» else ok false
+
+/-- `RangeInclusive<Idx>::contains` (`range.rs:538`) is `RangeBounds::contains` on the bounds
+    `Included(start)` and, by `end_bound` (`range.rs:1075`), `Excluded(start)` once exhausted
+    (an exhausted range contains nothing), `Included(end)` otherwise. -/
+@[rust_fun "core::ops::range::{core::ops::range::RangeInclusive<@Idx>}::contains"]
+def core.ops.range.RangeInclusive.contains {Idx U : Type _}
+    (_ : core.cmp.PartialOrd Idx Idx) (idxU : core.cmp.PartialOrd Idx U)
+    (uIdx : core.cmp.PartialOrd U Idx)
+    (self : core.ops.range.RangeInclusive Idx) (item : U) : Result Bool := do
+  let startLe ← idxU.le self.start item
+  if startLe then
+    if self.exhausted then uIdx.lt item self.start else uIdx.le item self.«end»
+  else ok false
+
 /-- `RangeInclusive<A>::next` (`range.rs:1396`):
     ```rust
     default fn spec_next(&mut self) -> Option<A> {

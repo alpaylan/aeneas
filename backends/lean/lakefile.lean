@@ -21,6 +21,11 @@ private def notCI : Bool := run_io
   precompileModules := notCI
 }
 
+/-- The `libm` crate extracted by Aeneas and its `Libm` instance (`Libm.rustLibm`). Not part of
+the default targets: the extracted code is large and only the float developments use it. -/
+lean_lib AeneasRustLibm where
+  roots := #[`Aeneas.Std.Float.Libm.RustLibm]
+
 /-- Generate the `.ml` file listing the definitions supported by the standard library. -/
 lean_exe extract where
   root := `AeneasExtract

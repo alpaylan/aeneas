@@ -390,6 +390,118 @@ let update_array_default (crate : crate) : crate =
 
 exception FoundStatement of statement
 
+(** Expand the three-way comparison [dst := a cmp b] (MIR's [BinOp::Cmp], used by
+    [Ord::cmp] on the primitive types) into the comparisons it is defined by:
+
+    {[
+      lt := a < b;
+      if lt { dst := Ordering::Less }
+      else { eq := a == b; if eq { dst := Ordering::Equal } else { dst := Ordering::Greater } }
+    ]}
+
+    [Ordering] is the type of [dst], whatever crate defines it: the variants are
+    found by name in its declaration, so the expansion is the same whether
+    [core] is translated or mapped to the builtin library. The operands are
+    integers, chars or booleans, so reading them twice is a copy. *)
+let expand_three_way_compare (crate : crate) (f : fun_decl) : fun_decl =
+  match f.body with
+  | StructuredBody body ->
+      let new_locals = ref [] in
+      let _, gen =
+        LocalId.mk_stateful_generator_starting_at_id
+          (LocalId.of_int (List.length body.locals.locals))
+      in
+      let bool_ty = TScalar TBool in
+      let fresh_bool name : place =
+        let local =
+          {
+            index = gen ();
+            local_ty = bool_ty;
+            name = Some name;
+            span = f.item_meta.span;
+            is_mutable = true;
+            borrowck_constraints = [];
+            drop_flag_for = None;
+          }
+        in
+        new_locals := local :: !new_locals;
+        { kind = PlaceLocal local.index; ty = bool_ty }
+      in
+      (* The variants [Less], [Equal], [Greater] of the destination type *)
+      let ordering_variants (ty : ty) =
+        match ty with
+        | TAdt ({ id; builtin = None; _ } as tref) -> (
+            match TypeDeclId.Map.find_opt id crate.type_decls with
+            | Some { kind = Enum variants; _ } -> (
+                let find name =
+                  List.find_opt
+                    (fun (v : variant) -> v.variant_name = name)
+                    variants
+                in
+                match (find "Less", find "Equal", find "Greater") with
+                | Some lt, Some eq, Some gt -> Some (tref, lt.id, eq.id, gt.id)
+                | _ -> None)
+            | _ -> None)
+        | _ -> None
+      in
+      let reread (op : operand) : operand =
+        match op with
+        | Move p | Copy (p, _) -> Read p
+        | Read _ | Constant _ -> op
+      in
+      let mk_st span kind : statement =
+        { span; statement_id = StatementId.zero; kind; comments_before = [] }
+      in
+      let mk_block span statements : block =
+        { span; block_id = BlockId.zero; statements }
+      in
+      let mk_if span (cond : place) (then_ : statement list)
+          (else_ : statement list) : statement =
+        let data : switch_data =
+          {
+            scrutinee = SwitchValue (Move cond);
+            branches =
+              [ ({ kind = CBool false; ty = bool_ty }, BranchId.of_int 1) ];
+            fallback = Some (BranchId.of_int 0);
+          }
+        in
+        mk_st span
+          (Switch (data, [ mk_block span then_; mk_block span else_ ]))
+      in
+      let expand (st : statement) : statement list =
+        match st.kind with
+        | Assign (dst, BinaryOp (Cmp, a, b)) -> (
+            match ordering_variants dst.ty with
+            | None -> [ st ]
+            | Some (tref, less, equal, greater) ->
+                let span = st.span in
+                let set v =
+                  mk_st span
+                    (Assign
+                       (dst, Aggregate (AggregatedAdt (tref, Some v, None), [])))
+                in
+                let lt = fresh_bool "lt" and eq = fresh_bool "eq" in
+                [
+                  mk_st span
+                    (Assign (lt, BinaryOp (Lt, reread a, reread b)));
+                  mk_if span lt [ set less ]
+                    [
+                      mk_st span
+                        (Assign (eq, BinaryOp (Eq, reread a, reread b)));
+                      mk_if span eq [ set equal ] [ set greater ];
+                    ];
+                ])
+        | _ -> [ st ]
+      in
+      let body_body = map_statement expand body.body in
+      if !new_locals = [] then f
+      else
+        let locals =
+          { body.locals with locals = body.locals.locals @ List.rev !new_locals }
+        in
+        { f with body = StructuredBody { body with body = body_body; locals } }
+  | _ -> f
+
 (** Eliminate the jumps that leave more than the innermost loop.
 
     The rest of the translation (in particular {!update_loops} and the loop
@@ -2791,8 +2903,43 @@ let split_mixed_groups (crate : crate) : crate =
       in
       { crate with declarations = Some decls }
 
+(** Replace every pattern type [T is pat] by its base type [T].
+
+    A pattern type is representationally identical to its base type; the
+    pattern only restricts its valid values (e.g. the niche types of
+    [NonZero]). The model keeps the values and forgets the restriction: every
+    behaviour of the program is still a behaviour of the model, which is what
+    the translation of a type requires.
+
+    A transmute between a pattern type and its base type becomes a transmute
+    from a type to itself, which this pass also replaces by the identity. *)
+let erase_pattern_types (crate : crate) : crate =
+  let operand_ty (op : operand) : ty =
+    match op with
+    | Copy (p, _) | Read p | Move p -> p.ty
+    | Constant c -> c.ty
+  in
+  let visitor =
+    object
+      inherit [_] map_crate as super
+
+      method! visit_ty env ty =
+        match super#visit_ty env ty with
+        | TPattern (base, _) -> base
+        | ty -> ty
+
+      method! visit_rvalue env rv =
+        match super#visit_rvalue env rv with
+        | UnaryOp (Cast (CastTransmute tgt), op) when operand_ty op = tgt ->
+            Use (op, NoRetag)
+        | rv -> rv
+    end
+  in
+  visitor#visit_crate () crate
+
 let apply_passes (crate : crate) : crate =
   (* Passes that apply to the whole crate *)
+  let crate = erase_pattern_types crate in
   let crate = update_array_default crate in
   let crate = anon_consts_to_calls crate in
   (* Passes that apply to individual function bodies *)
@@ -2803,6 +2950,7 @@ let apply_passes (crate : crate) : crate =
       ("fix_anon_const_initializers", fix_anon_const_initializers);
       ("erase_body_regions", erase_body_regions);
       ("remove_unreachable", remove_unreachable);
+      ("expand_three_way_compare", expand_three_way_compare);
       ("eliminate_outer_jumps", eliminate_outer_jumps);
       ("update_loop", update_loops);
       ("remove_useless_joins", remove_useless_joins);

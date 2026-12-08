@@ -1496,6 +1496,23 @@ let eval_discriminant (config : config) (span : Meta.span) (p : place)
       (v, ctx, cc_comp cf_read cf_discr)
   | _ -> [%internal_error] span
 
+(** Evaluate a nullary operation.
+
+    The runtime checks ([ub_checks()], [overflow_checks()], [contract_checks()])
+    evaluate to the settings the crate was compiled with, which Charon records
+    in [crate.runtime_checks]: they are the values the compiled code observes
+    at runtime. *)
+let eval_nullary_op (op : nullop) (ctx : eval_ctx) :
+    tvalue * eval_ctx * (SymbolicAst.expr -> SymbolicAst.expr) =
+  let checks = ctx.crate.runtime_checks in
+  let b =
+    match op with
+    | UbChecks -> checks.ub_checks
+    | OverflowChecks -> checks.overflow_checks
+    | ContractChecks -> checks.contract_checks
+  in
+  ({ value = VLiteral (VBool b); ty = TScalar TBool }, ctx, fun e -> e)
+
 let eval_rvalue_not_global (config : config) (span : Meta.span)
     (rvalue : rvalue) (ctx : eval_ctx) :
     (tvalue, eval_error) result
@@ -1514,6 +1531,7 @@ let eval_rvalue_not_global (config : config) (span : Meta.span)
   | Aggregate (aggregate_kind, ops) ->
       wrap_in_result (eval_rvalue_aggregate config span aggregate_kind ops ctx)
   | Discriminant p -> wrap_in_result (eval_discriminant config span p ctx)
+  | NullaryOp op -> wrap_in_result (eval_nullary_op op ctx)
   | _ ->
       [%craise] span
         ("Unsupported operation: " ^ Print.EvalCtx.rvalue_to_string ctx rvalue)

@@ -630,6 +630,11 @@ type extraction_ctx = {
           definition of the crate may capture, and that we thus print as
           [_root_.Bool], [_root_.Char]: see
           {!ctx_compute_captured_lean_prelude_types}. *)
+  captured_lean_builtin_names : StringSet.t;
+      (** For Lean: the names of the builtin types and variants ([Result],
+          [ok], [panic], ...) which a definition of the crate may capture, and
+          that we thus print qualified ([Aeneas.Std.Result], ...): see
+          {!ctx_compute_captured_lean_prelude_types}. *)
 }
 
 let extraction_ctx_to_fmt_env (ctx : extraction_ctx) : PrintPure.fmt_env =
@@ -811,6 +816,19 @@ let ctx_add (span : Meta.span) (id : id) (name : string) (ctx : extraction_ctx)
   in
   { ctx with names_maps }
 
+(** For Lean: the full name of a builtin type or variant, printed [name] *)
+let lean_builtin_qualified_name (id : id) (name : string) : string option =
+  if backend () <> Lean then None
+  else
+    match id with
+    | TypeId (TBuiltin TFuel) -> Some ("_root_." ^ name)
+    | TypeId (TBuiltin _) -> Some ("Aeneas.Std." ^ name)
+    | VariantId (TBuiltin TResult, _) -> Some ("Aeneas.Std.Result." ^ name)
+    | VariantId (TBuiltin TError, _) -> Some ("Aeneas.Std.Error." ^ name)
+    | VariantId (TBuiltin TLoopResult, _) ->
+        Some ("Aeneas.Std.ControlFlow." ^ name)
+    | _ -> None
+
 (** Retrieve a name from the names maps, unescaped. Use {!ctx_get} instead if
     you want to print the string into a Lean file. *)
 let ctx_get_raw (span : Meta.span option) (id : id) (ctx : extraction_ctx) :
@@ -822,38 +840,10 @@ let ctx_get_raw (span : Meta.span option) (id : id) (ctx : extraction_ctx) :
     to be printed. See {!escape_name} for the meaning of [qualified]. *)
 let ctx_get ?(qualified : bool = false) (span : Meta.span option) (id : id)
     (ctx : extraction_ctx) : string =
-  escape_name ~qualified (ctx_get_raw span id ctx)
-
-(** For Lean: compute {!field:extraction_ctx.captured_lean_prelude_types}.
-
-    In the body of a declaration named [A.f], Lean resolves [Char] to [A.Char]
-    if it exists, before looking for the [Char] of the prelude. For instance:
-    {[
-      inductive Token where
-      | Char : Char → Token
-
-      def Token.get (self : Token) : Result (Option Char) := ... -- Token.Char
-    ]}
-    We are conservative: we qualify the type everywhere if a definition of the
-    crate has a name of the shape [_.Char].
-
-    [Unit] is not a reserved name (unlike [Bool] and [Char]), so a definition of
-    the crate may also be named [Unit] itself: it then shadows the [Unit] of the
-    prelude in the whole namespace of the crate. *)
-let ctx_compute_captured_lean_prelude_types (ctx : extraction_ctx) :
-    extraction_ctx =
-  let prelude_types = [ bool_name (); char_name (); unit_name () ] in
-  let is_captured (ty : string) : bool =
-    StringSet.exists
-      (fun name ->
-        String.ends_with ~suffix:("." ^ ty) name
-        || (ty = unit_name () && name = ty))
-      ctx.names_maps.names_map.names_set
-  in
-  let captured =
-    if backend () = Lean then List.filter is_captured prelude_types else []
-  in
-  { ctx with captured_lean_prelude_types = StringSet.of_list captured }
+  let name = ctx_get_raw span id ctx in
+  match lean_builtin_qualified_name id name with
+  | Some full when StringSet.mem name ctx.captured_lean_builtin_names -> full
+  | _ -> escape_name ~qualified name
 
 let ctx_get_global (span : Meta.span) (id : A.GlobalDeclId.id)
     (ctx : extraction_ctx) : string =
@@ -1254,6 +1244,106 @@ let builtin_variants () : (builtin_ty * VariantId.id * string) list =
         (* No Fuel::Zero on purpose *)
         (* No Fuel::Succ on purpose *)
       ]
+
+(** For Lean: compute {!field:extraction_ctx.captured_lean_prelude_types}.
+
+    In the body of a declaration named [A.f], Lean resolves [Char] to [A.Char]
+    if it exists, before looking for the [Char] of the prelude. For instance:
+    {[
+      inductive Token where
+      | Char : Char → Token
+
+      def Token.get (self : Token) : Result (Option Char) := ... -- Token.Char
+    ]}
+    We are conservative: we qualify the type everywhere if a definition of the
+    crate has a name of the shape [_.Char].
+
+    [Unit] is not a reserved name (unlike [Bool] and [Char]), so a definition of
+    the crate may also be named [Unit] itself: it then shadows the [Unit] of the
+    prelude in the whole namespace of the crate.
+
+    The same holds for the builtin types and variants of the Aeneas library: in
+    the body of [core.result.Result.ok] (extracted with [-no-builtin]), [Result]
+    is [core.result.Result] and [ok] is [core.result.Result.ok]. We print them
+    with their full names ({!lean_builtin_qualified_name}). *)
+(** Is [id] the name of a definition of the crate (not a builtin one), or of
+    one of its constructors, fields, methods, ...? *)
+let is_crate_definition (ctx : extraction_ctx) (id : id) : bool =
+  let ty (id : type_id) =
+    match id with
+    | TAdtId id -> (
+        match TypeDeclId.Map.find_opt id ctx.trans_types with
+        | Some d -> d.builtin_info = None
+        | None -> false)
+    | _ -> false
+  in
+  let trait_decl id =
+    match TraitDeclId.Map.find_opt id ctx.trans_trait_decls with
+    | Some d -> d.builtin_info = None
+    | None -> false
+  in
+  match id with
+  | TypeId t | StructId t | VariantId (t, _) | FieldId (t, _) -> ty t
+  | FunId (FromLlbc (FunId id, _)) -> (
+      match A.FunDeclId.Map.find_opt id ctx.trans_funs with
+      | Some d -> d.f.builtin_info = None
+      | None -> false)
+  | GlobalId id | GlobalPureValueId id -> (
+      match GlobalDeclId.Map.find_opt id ctx.trans_globals with
+      | Some d -> d.builtin_info = None
+      | None -> false)
+  | TraitDeclId id
+  | TraitDeclConstructorId id
+  | TraitMethodId (id, _)
+  | TraitTypeId (id, _)
+  | TraitConstId (id, _)
+  | TraitParentClauseId (id, _) -> trait_decl id
+  | TraitImplId id -> (
+      match TraitImplId.Map.find_opt id ctx.trans_trait_impls with
+      | Some d -> d.builtin_info = None
+      | None -> false)
+  | _ -> false
+
+let ctx_compute_captured_lean_prelude_types (ctx : extraction_ctx) :
+    extraction_ctx =
+  let prelude_types = [ bool_name (); char_name (); unit_name () ] in
+  let is_captured (ty : string) : bool =
+    StringSet.exists
+      (fun name ->
+        String.ends_with ~suffix:("." ^ ty) name
+        || (ty = unit_name () && name = ty))
+      ctx.names_maps.names_map.names_set
+  in
+  let captured =
+    if backend () = Lean then List.filter is_captured prelude_types else []
+  in
+  (* The builtin types and variants are captured by the names of the shape
+     [_.Result] of the definitions of the crate (the builtin definitions are
+     in the namespace of the library) *)
+  let builtin_names =
+    List.map snd (builtin_adts ())
+    @ List.map (fun (_, _, name) -> name) (builtin_variants ())
+  in
+  let crate_names =
+    IdMap.fold
+      (fun id name names ->
+        if is_crate_definition ctx id then name :: names else names)
+      ctx.names_maps.names_map.id_to_name []
+  in
+  let is_captured_builtin (n : string) : bool =
+    List.exists
+      (fun name -> String.ends_with ~suffix:("." ^ n) name)
+      crate_names
+  in
+  let captured_builtins =
+    if backend () = Lean then List.filter is_captured_builtin builtin_names
+    else []
+  in
+  {
+    ctx with
+    captured_lean_prelude_types = StringSet.of_list captured;
+    captured_lean_builtin_names = StringSet.of_list captured_builtins;
+  }
 
 let builtin_pure_functions () : (pure_builtin_fun_id * string) list =
   match backend () with

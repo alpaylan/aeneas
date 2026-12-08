@@ -93,6 +93,7 @@ package «tests» {}
 @[default_target] lean_lib JoinDuplicate
 @[default_target] lean_lib Joins
 @[default_target] lean_lib KeepAllocator
+@[default_target] lean_lib LeanBuiltinNamesCapture
 @[default_target] lean_lib LeanKeywords
 @[default_target] lean_lib LeanKeywordsClash
 @[default_target] lean_lib LeanPreludeTypesCapture

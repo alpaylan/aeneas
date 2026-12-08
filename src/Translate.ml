@@ -1593,6 +1593,7 @@ let extract_translated_crate (filename : string) (dest_dir : string)
       trait_impls_filter_trait_clauses_map = Pure.TraitImplId.TreeMap.empty;
       extracted_opaque;
       captured_lean_prelude_types = Collections.StringSet.empty;
+      captured_lean_builtin_names = Collections.StringSet.empty;
     }
   in
   (* Initialize EmitJson. *)

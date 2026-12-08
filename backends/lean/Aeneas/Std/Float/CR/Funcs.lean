@@ -1,0 +1,62 @@
+module
+public import Aeneas.Std.Float.CR.Ziv
+public import Aeneas.Std.Float.CR.Trig
+public import Aeneas.Std.Float.CR.Atan
+public import Aeneas.Std.Float.IEEE.Arith
+public import Aeneas.Std.Float.IEEE.Convert
+@[expose] public section
+
+/-!
+# The reference functions on bit patterns
+
+Each function handles the special operands (NaN, infinities, zeros) as C99 Annex F / IEEE 754
+§9.2 prescribe, and otherwise rounds an enclosure of its exact value with `roundEnclosure`.
+All are generic in the format, so `f16`, `f32`, `f64` and `f128` share one implementation.
+-/
+
+namespace Aeneas.Std.IEEE.CR
+
+open IEEEFloat
+
+variable {e m : Nat}
+
+/-- The exact integer `±mant` of a decoded value. -/
+def zOf (l : Located) : Int := Ext.signed l.sign l.mant
+
+/-- `sin`: `sin ±0 = ±0`; `sin ±∞` and `sin NaN` are NaN. -/
+def sin (x : IEEEFloat e m) : Rounded (IEEEFloat e m) :=
+  match x.decode with
+  | .nan | .inf _ => .ok qnan
+  | .zero s => .ok (zero s)
+  | .num l => roundEnclosure (trigEnclose .sin (zOf l) l.ex)
+
+/-- `cos`: `cos ±0 = 1`; `cos ±∞` and `cos NaN` are NaN. -/
+def cos (x : IEEEFloat e m) : Rounded (IEEEFloat e m) :=
+  match x.decode with
+  | .nan | .inf _ => .ok qnan
+  | .zero _ => .ok (ofInt .rne 1)
+  | .num l => roundEnclosure (trigEnclose .cos (zOf l) l.ex)
+
+/-- `±c · π/4`, correctly rounded. -/
+def piQuartersR (s : Bool) (c : Nat) : Rounded (IEEEFloat e m) := roundEnclosure (piQuarters s c)
+
+/-- `atan2 y x` (C99 F.9.1.4): the argument of `x + i·y`, with the signed-zero and infinity
+cases of the standard. -/
+def atan2 (y x : IEEEFloat e m) : Rounded (IEEEFloat e m) :=
+  match y.decode, x.decode with
+  | .nan, _ | _, .nan => .ok qnan
+  -- `y = ±0`: `±0` towards `+x` (and `x = +0`), `±π` towards `-x` (and `x = -0`)
+  | .zero sy, .zero sx | .zero sy, .inf sx => if sx then piQuartersR sy 4 else .ok (zero sy)
+  | .zero sy, .num lx => if lx.sign then piQuartersR sy 4 else .ok (zero sy)
+  -- `y = ±∞`
+  | .inf sy, .inf sx => piQuartersR sy (if sx then 3 else 1)
+  | .inf sy, _ => piQuartersR sy 2
+  -- `y` finite nonzero
+  | .num ly, .inf sx => if sx then piQuartersR ly.sign 4 else .ok (zero ly.sign)
+  | .num ly, .zero _ => piQuartersR ly.sign 2
+  | .num ly, .num lx => roundEnclosure (atan2Enclose (zOf ly) ly.ex (zOf lx) lx.ex)
+
+/-- `atan x = atan2 x 1`, which also gives `atan ±0 = ±0` and `atan ±∞ = ±π/2`. -/
+def atan (x : IEEEFloat e m) : Rounded (IEEEFloat e m) := atan2 x (ofInt .rne 1)
+
+end Aeneas.Std.IEEE.CR

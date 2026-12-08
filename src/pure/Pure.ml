@@ -821,7 +821,9 @@ and variant = {
   variant_name : string;
   fields : field list;
   variant_attr_info : (attr_info[@opaque]);
-  discriminant : int;
+  discriminant : big_int;
+      (** The value of the discriminant, of type [ty]. A big integer: Rust
+          allows any value of the discriminant's type, up to [u128::MAX]. *)
   ty : literal_type;
 }
 

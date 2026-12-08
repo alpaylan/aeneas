@@ -95,6 +95,34 @@ let print_unknown_externals = ref false
     translated from their bodies, or as opaque definitions. *)
 let no_builtin_filters : string list ref = ref []
 
+(** Accept a crate in which the standard containers keep their allocator
+    parameter ([Vec<T, A>], [Box<T, A>], ...): a crate translated by Charon
+    with the options of its [aeneas] preset except [--hide-allocator]. Charon
+    records only the name of a preset, and an option can not be removed from
+    a preset, so such a crate is translated without a preset, with the options
+    {!aeneas_preset_options_keeping_allocator}, and records no preset. *)
+let keep_allocator = ref false
+
+(** The options of Charon's [aeneas] preset, except [--hide-allocator]
+    (charon/src/options.rs, [Preset::Aeneas]). *)
+let aeneas_preset_options_keeping_allocator : string list =
+  [
+    "--lift-associated-types=*";
+    "--treat-box-as-builtin";
+    "--ops-to-function-calls";
+    "--index-to-function-calls";
+    "--reconstruct-fallible-operations";
+    "--reconstruct-asserts";
+    "--reconstruct-panic-calls";
+    "--reconstruct-matches";
+    "--hide-marker-traits";
+    "--remove-unused-self-clauses";
+    "--remove-adt-clauses";
+    "--unbind-item-vars";
+    "--deallocate-all-locals";
+    "--no-gen-tuple-structs";
+  ]
+
 (** {1 Interpreter} *)
 
 (** Activate the sanity checks, and in particular the invariant checks that are

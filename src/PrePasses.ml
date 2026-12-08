@@ -2903,6 +2903,65 @@ let split_mixed_groups (crate : crate) : crate =
       in
       { crate with declarations = Some decls }
 
+(** Remove the allocator argument [Global] of the boxes: [Box<T, Global>]
+    becomes [Box<T>].
+
+    A crate translated without [--hide-allocator] (see {!Config.keep_allocator})
+    keeps the allocator parameter of the standard containers, including the
+    builtin box. The model of a box is its content, and the global allocator is
+    a stateless, zero-sized value, so the model of [Box<T, Global>] is that of
+    [Box<T>] (we also remove the trait reference [Global: Allocator] of the
+    box's clause, in types and in the names of the impl blocks of [Box<T>]). A box with any other allocator is kept as it is: its allocator
+    may have a state, which the model would lose, and its translation reports
+    the box as unsupported. *)
+let erase_box_global_allocator (crate : crate) : crate =
+  let global = NameMatcher.parse_pattern "alloc::alloc::Global" in
+  let match_name = ExtractName.match_name crate in
+  let is_global (ty : ty) : bool =
+    match ty with
+    | TAdt { id; builtin = None; generics } when generics = empty_generic_args
+      -> (
+        match TypeDeclId.Map.find_opt id crate.type_decls with
+        | Some d -> match_name global d.item_meta.name
+        | None -> false)
+    | _ -> false
+  in
+  let visitor =
+    object (self)
+      inherit [_] map_crate as super
+
+      method! visit_ty env ty =
+        match super#visit_ty env ty with
+        | TAdt ({ builtin = Some TBox; generics; _ } as tref) -> (
+            match generics.types with
+            | [ t; a ] when is_global a ->
+                (* The trait references are the [A: Allocator] clause *)
+                TAdt
+                  {
+                    tref with
+                    generics = { generics with types = [ t ]; trait_refs = [] };
+                  }
+            | _ -> TAdt tref)
+        | ty -> ty
+
+      (* The names are opaque to the visitors: the types in their impl blocks
+         ([alloc::boxed::{Box<T, Global>}::new]) are rewritten here, so that
+         they match the names of the builtin definitions. *)
+      method! visit_item_meta env meta =
+        let meta = super#visit_item_meta env meta in
+        let visit_elem (e : path_elem) : path_elem =
+          match e with
+          | PeImpl (ImplElemTy b) ->
+              PeImpl
+                (ImplElemTy
+                   { b with binder_value = self#visit_ty env b.binder_value })
+          | e -> e
+        in
+        { meta with name = List.map visit_elem meta.name }
+    end
+  in
+  visitor#visit_crate () crate
+
 (** Replace every pattern type [T is pat] by its base type [T].
 
     A pattern type is representationally identical to its base type; the
@@ -2940,6 +2999,9 @@ let erase_pattern_types (crate : crate) : crate =
 let apply_passes (crate : crate) : crate =
   (* Passes that apply to the whole crate *)
   let crate = erase_pattern_types crate in
+  let crate =
+    if !Config.keep_allocator then erase_box_global_allocator crate else crate
+  in
   let crate = update_array_default crate in
   let crate = anon_consts_to_calls crate in
   (* Passes that apply to individual function bodies *)

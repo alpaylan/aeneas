@@ -58,6 +58,7 @@ package «tests» {}
 @[default_target] lean_lib FloatCasts
 @[default_target] lean_lib FloatLibrary
 @[default_target] lean_lib FloatNan
+@[default_target] lean_lib FloatWitness
 @[default_target] lean_lib FloatRem
 @[default_target] lean_lib Floats
 @[default_target] lean_lib FloatShadow

@@ -3,6 +3,8 @@ public import Aeneas.Std.Alloc
 public import Aeneas.Std.Array
 public import Aeneas.Std.Core
 public import Aeneas.Std.Float.Glue
+public import Aeneas.Std.Float.Lemmas
+public import Aeneas.Std.Float.Step
 public import Aeneas.Std.Primitives
 public import Aeneas.Std.PrimitivesLemmas
 public import Aeneas.Std.RawPtr

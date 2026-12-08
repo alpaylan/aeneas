@@ -46,6 +46,13 @@ theorem map_eq_ok {α β} {f : α → β} {o : Outcome α} {b : β} :
     f <$> o = .ok b ↔ ∃ a, o = .ok a ∧ f a = b := by
   cases o <;> simp [Functor.map, bind, Outcome.bind]
 
+theorem bind_isOk_iff {α β} {o : Outcome α} {f : α → Outcome β} :
+    (o.bind f).isOk = true ↔ ∃ a, o = .ok a ∧ (f a).isOk = true := by
+  cases o <;> simp [Outcome.bind]
+
+theorem ofOption_isOk_iff {α} {o : Option α} : (Outcome.ofOption o).isOk = true ↔ o.isSome := by
+  cases o <;> simp [ofOption]
+
 theorem choose_isOk {α} [DecidableEq α] (c : α) (cs : List α) :
     (Std.choose c cs).isOk = cs.all (· = c) := by
   unfold Std.choose; split
@@ -53,6 +60,11 @@ theorem choose_isOk {α} [DecidableEq α] (c : α) (cs : List α) :
   · simp_all
 
 end Outcome
+
+/-- `choose` predicts a value exactly when all candidates agree. -/
+theorem choose_isOk_iff {α} [DecidableEq α] {c : α} {cs : List α} :
+    (choose c cs).isOk = true ↔ ∀ x ∈ cs, x = c := by
+  rw [Outcome.choose_isOk]; simp
 
 namespace FScalar
 
@@ -165,6 +177,12 @@ theorem max_isOk_iff {x y : FScalar ty} :
   · simp [max_of_gt h, show eq x y = false from by
       rw [Bool.eq_false_iff]; intro h'; obtain ⟨-, -, a⟩ := eq_iff.1 h'; obtain ⟨-, -, b⟩ := lt_iff.1 h; omega]
 
+theorem minimumNumberNsz_isOk_iff {x y : FScalar ty} :
+    (minimumNumberNsz x y).isOk = true ↔ ¬ (eq x y = true ∧ x ≠ y) := min_isOk_iff
+
+theorem maximumNumberNsz_isOk_iff {x y : FScalar ty} :
+    (maximumNumberNsz x y).isOk = true ↔ ¬ (eq x y = true ∧ x ≠ y) := max_isOk_iff
+
 theorem min_self {x : FScalar ty} (hx : x.isNaN = false) : min x x = .ok x := by
   rw [min_of_eq (by rw [eq_self, hx]; rfl)]; simp [choose]
 
@@ -191,6 +209,15 @@ theorem toIntUnchecked_isOk_iff {lo hi : Int} {x : FScalar ty} :
     (toIntUnchecked lo hi x).isOk = true ↔
       ∃ z, IEEEFloat.toInt .rtz x.toCore = .int z ∧ lo ≤ z ∧ z ≤ hi := by
   rw [Outcome.isOk_iff]; simp only [toIntUnchecked_eq_ok_iff]
+
+theorem toUScalarOutcome_isOk_iff {ity : UScalarTy} {x : FScalar ty} :
+    (toUScalarOutcome ity x).isOk = true ↔ (toIntUnchecked 0 (UScalar.max ity) x).isOk = true := by
+  simp [toUScalarOutcome, intBounds_UScalar]
+
+theorem toIScalarOutcome_isOk_iff {ity : IScalarTy} {x : FScalar ty} :
+    (toIScalarOutcome ity x).isOk = true ↔
+      (toIntUnchecked (IScalar.min ity) (IScalar.max ity) x).isOk = true := by
+  simp [toIScalarOutcome, intBounds_IScalar]
 
 end FScalar
 end Aeneas.Std

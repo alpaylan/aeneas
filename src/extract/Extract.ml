@@ -2729,6 +2729,28 @@ let extract_global_decl (ctx : extraction_ctx) (fmt : F.formatter)
   | Some global -> extract_global_decl_aux ctx fmt global body interface
   | None -> ()
 
+(** Make the names of the fields of one record distinct, by appending an index
+    to the second, third, ... occurrence of a name ([markerCopyInst],
+    [markerCopyInst1], ...).
+
+    The names of the parent clauses are derived from the clauses' trait refs,
+    simplified for readability, and two clauses can simplify to the same name:
+    [trait ZeroablePrimitive: Copy where Self::NonZeroInner: Copy] has two
+    parent clauses named after [Copy]. *)
+let disambiguate_field_names (names : ('a * string) list) : ('a * string) list
+    =
+  let taken = ref StringSet.empty in
+  List.map
+    (fun (id, name) ->
+      let name =
+        basename_to_unique_aux
+          (fun s -> StringSet.mem s !taken)
+          name_append_index name
+      in
+      taken := StringSet.add name !taken;
+      (id, name))
+    names
+
 (** Similar to {!extract_trait_decl_register_names} *)
 let extract_trait_decl_register_parent_clause_names (ctx : extraction_ctx)
     (trait_decl : trait_decl)
@@ -2747,6 +2769,7 @@ let extract_trait_decl_register_parent_clause_names (ctx : extraction_ctx)
             in
             (c.clause_id, name))
           trait_decl.parent_clauses
+        |> disambiguate_field_names
     | Some info ->
         [%cassert] trait_decl.item_meta.span
           (List.length trait_decl.parent_clauses

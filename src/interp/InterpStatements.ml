@@ -784,7 +784,10 @@ and eval_statement_raw (config : config) (st : statement) : stl_cm_fun =
   | Assert (assertion, _on_failure, _) ->
       let (ctx, res), cc = eval_assertion config st.span assertion ctx in
       ([ (ctx, res) ], cc_singleton __FILE__ __LINE__ st.span cc)
-  | Call (call, dest, _) -> eval_function_call config st.span call dest ctx
+  | Call (call, dest, _) ->
+      let resl, cc = eval_function_call config st.span call dest ctx in
+      if dest.ty = TNever then end_diverging_paths config st.span resl cc
+      else (resl, cc)
   | Panic _ | UnwindTerminate _ | UndefinedBehavior ->
       (* Evaluate to a panic only if the execution is concrete, otherwise we stop
          evaluating there and synthesize a [panic] node in the symbolic AST. *)
@@ -1211,6 +1214,39 @@ and eval_switch_with_join (config : config) (span : Meta.span)
 
     (* Output the joined context *)
     ([ (joined_ctx, Unit) ], cf))
+
+(** End the paths that continue after a call to a function returning [!].
+
+    Such a call never returns: the callee panics, loops forever or aborts. MIR
+    gives the call no successor and Charon translates it as the last statement
+    of its block, so a path which "continues" after it (result [Unit]) would
+    reach the end of the enclosing body without a [return]. We end those paths
+    with a panic: the synthesized code still performs the call, whose failure
+    or divergence is what the caller observes, and the panic after it is
+    unreachable. *)
+and end_diverging_paths (config : config) (span : Meta.span)
+    (resl : (eval_ctx * statement_eval_res) list)
+    (cc : SA.expr list -> SA.expr) :
+    (eval_ctx * statement_eval_res) list * (SA.expr list -> SA.expr) =
+  let diverges ((_, res) : eval_ctx * statement_eval_res) = res = Unit in
+  match config.mode with
+  | ConcreteMode ->
+      let end_path ((ctx, _) as r) = if diverges r then (ctx, Panic) else r in
+      (List.map end_path resl, cc)
+  | SymbolicMode ->
+      let kept = List.filter (fun r -> not (diverges r)) resl in
+      let cc (el : SA.expr list) : SA.expr =
+        (* Re-insert a panic for every path we ended *)
+        let rec merge resl el =
+          match (resl, el) with
+          | [], [] -> []
+          | r :: resl, _ when diverges r -> SA.Panic :: merge resl el
+          | _ :: resl, e :: el -> e :: merge resl el
+          | _ -> [%internal_error] span
+        in
+        cc (merge resl el)
+      in
+      (kept, cc)
 
 (** Evaluate a function call (auxiliary helper for [eval_statement]) *)
 and eval_function_call (config : config) (span : Meta.span) (call : call)

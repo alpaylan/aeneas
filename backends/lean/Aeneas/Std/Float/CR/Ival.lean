@@ -25,13 +25,28 @@ Everything is `Nat`/`Int` arithmetic that the kernel accelerates with GMP. Power
 
 namespace Aeneas.Std.IEEE.CR
 
+/-- The core's `log2Search` with every power of two written as a shift (`1 <<< j`). Compiled
+code evaluates `2 ^ j` with a GMP power and an allocation even for small `j`; a shift of a small
+number stays a machine integer. The kernel accelerates both. -/
+def log2SearchShl : (j n acc : Nat) → Nat
+  | 0, _, acc => acc
+  | j + 1, n, acc =>
+    if n >>> (1 <<< j) = 0 then log2SearchShl j n acc
+    else log2SearchShl j (n >>> (1 <<< j)) (acc + (1 <<< j))
+
+theorem log2SearchShl_eq : ∀ j n acc, log2SearchShl j n acc = log2Search j n acc
+  | 0, _, _ => rfl
+  | j + 1, n, acc => by
+    simp only [log2SearchShl, log2Search, Nat.one_shiftLeft]
+    split <;> exact log2SearchShl_eq j _ _
+
 /-- `⌊log₂ n⌋` (`0` for `n = 0`), equal to `Nat.log2` (`fastLog2_eq`). The core's `log2` always
-runs a 64-step binary search over shift amounts up to `2^63`, which costs bignum arithmetic in
-compiled code; here the search first finds the smallest `j` with `n < 2^(2^j)`, then runs the
-core's `log2Search j`. Both phases use `O(log log n)` GMP shifts, in the kernel and compiled. -/
+runs a 64-step binary search; here the search first finds the smallest `j` with `n < 2^(2^j)`,
+then searches below it. Both phases take `O(log log n)` shifts of machine-size amounts, in the
+kernel and in compiled code. -/
 def fastLog2Up (n : Nat) : (fuel j : Nat) → Nat
   | 0, _ => Nat.log2 n
-  | fuel + 1, j => if n >>> 2 ^ j = 0 then log2Search j n 0 else fastLog2Up n fuel (j + 1)
+  | fuel + 1, j => if n >>> (1 <<< j) = 0 then log2SearchShl j n 0 else fastLog2Up n fuel (j + 1)
 
 def fastLog2 (n : Nat) : Nat := fastLog2Up n 64 0
 
@@ -40,7 +55,9 @@ theorem fastLog2Up_eq (n : Nat) : ∀ fuel j, fastLog2Up n fuel j = Nat.log2 n
   | fuel + 1, j => by
     unfold fastLog2Up
     split
-    · next h => exact log2Search_eq_of_shift j n h
+    · next h =>
+      rw [log2SearchShl_eq]
+      exact log2Search_eq_of_shift j n (by rwa [Nat.one_shiftLeft] at h)
     · exact fastLog2Up_eq n fuel (j + 1)
 
 theorem fastLog2_eq (n : Nat) : fastLog2 n = Nat.log2 n := fastLog2Up_eq n 64 0
@@ -113,7 +130,7 @@ def mulInt (a : Ival) (z : Int) : Ival := mul a (point z)
 
 /-- Round outward to endpoints of at most `prec + 1` bits. -/
 def trim (prec : Nat) (a : Ival) : Ival :=
-  let L := max (ilog2 a.lo) (ilog2 a.hi)
+  let L := fastLog2 (max a.lo.natAbs a.hi.natAbs)
   if L ≤ prec then a else
   let k := L - prec
   ⟨fdiv a.lo (pow2 k), cdiv a.hi (pow2 k), a.ex + k⟩

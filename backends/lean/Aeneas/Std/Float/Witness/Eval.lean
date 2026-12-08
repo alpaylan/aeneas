@@ -122,20 +122,37 @@ meta unsafe def decideClosed (g : MVarId) : MetaM Bool := do
   g.assign (mkConst (← mkAuxLemma (kind? := `float_eval) [] p pf))
   return true
 
-/-- `float_eval`: evaluate the closed float terms of the goal (see the module doc). -/
-syntax (name := floatEval) "float_eval" : tactic
-
-@[tactic floatEval] meta unsafe def evalFloatEval : Tactic := fun _ => withMainContext do
-  let goal ← getMainGoal
-  let tgt ← instantiateMVars (← goal.getType)
-  let lems ← collect tgt #[]
-  if lems.isEmpty then throwError "float_eval: no closed float term to evaluate"
-  let mut thms : SimpTheorems := {}
+/-- The float equations of an expression, as simp theorems. -/
+meta unsafe def equationsOf (e : Expr) (thms : SimpTheorems) : MetaM (SimpTheorems × Nat) := do
+  let lems ← collect (← instantiateMVars e) #[]
+  let mut thms := thms
   for l in lems do thms ← thms.addConst l
+  return (thms, lems.size)
+
+/-- `float_eval` (the goal) or `float_eval at h₁ … hₙ` (hypotheses): evaluate the closed float
+terms (see the module doc). -/
+syntax (name := floatEval) "float_eval" (" at" (ppSpace colGt ident)+)? : tactic
+
+@[tactic floatEval] meta unsafe def evalFloatEval : Tactic := fun stx => withMainContext do
+  let goal ← getMainGoal
+  let hyps ← match stx[1].getArgs with
+    | #[_, hs] => hs.getArgs.mapM fun h => return (← getLocalDeclFromUserName h.getId).fvarId
+    | _ => pure #[]
+  let atGoal := hyps.isEmpty
+  let mut thms : SimpTheorems := {}
+  let mut n := 0
+  if atGoal then
+    (thms, n) ← equationsOf (← goal.getType) thms
+  else
+    for h in hyps do
+      let (t, k) ← equationsOf (← h.getType) thms
+      thms := t; n := n + k
+  if n = 0 then throwError "float_eval: no closed float term to evaluate"
   let ctx ← Simp.mkContext (simpTheorems := #[thms]) (congrTheorems := ← getSimpCongrTheorems)
-  match (← simpGoal goal ctx).1 with
+  match (← simpGoal goal ctx (fvarIdsToSimp := hyps) (simplifyTarget := atGoal)).1 with
   | none => replaceMainGoal []
   | some (_, g) =>
+    if !atGoal then replaceMainGoal [g]; return
     -- the rewritten goal is often `v = v`: close it syntactically
     try g.refl; replaceMainGoal [] catch _ =>
       if ← decideClosed g then replaceMainGoal [] else replaceMainGoal [g]

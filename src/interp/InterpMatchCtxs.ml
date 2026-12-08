@@ -485,6 +485,22 @@ module MakeMatcher (M : PrimMatcher) : Matcher = struct
     let match_rec = match_tvalues ctx0 ctx1 in
     let match_arec = match_tavalues ctx0 ctx1 in
     let ty = M.match_rtys ctx0 ctx1 v0.ty v1.ty in
+    (* Two ended loans match when they are the same inert value. An ended loan whose
+       child and given-back avalues are ignored carries no loan or borrow id (nothing
+       can refer to it any more); only its meta-value, used to synthesize the backward
+       functions, remains, and it must be the same on both sides. An abstraction is in
+       this state once the borrow it returned (for instance the [&mut T] returned by
+       [Option<&mut T>::unwrap]) has been used and ended, and such an abstraction can
+       still be live when a loop is entered. *)
+    let ended_loans_match (child0 : tavalue) (given_back0 : tavalue)
+        (meta0 : mvalue) (child1 : tavalue) (given_back1 : tavalue)
+        (meta1 : mvalue) : bool =
+      ValuesUtils.is_aignored child0.value
+      && ValuesUtils.is_aignored given_back0.value
+      && ValuesUtils.is_aignored child1.value
+      && ValuesUtils.is_aignored given_back1.value
+      && meta0 = meta1
+    in
     match (v0.value, v1.value) with
     | AAdt av0, AAdt av1 ->
         [%ldebug "Matching ADTs"];
@@ -569,6 +585,16 @@ module MakeMatcher (M : PrimMatcher) : Matcher = struct
             (* Those should have been filtered when destructuring the abstractions -
                they are necessary only when there are nested borrows *)
             [%craise_recover] M.recover M.span "Unreachable"
+        | AEndedMutLoan e0, AEndedMutLoan e1
+          when ended_loans_match e0.child e0.given_back e0.given_back_meta
+                 e1.child e1.given_back e1.given_back_meta ->
+            [%ldebug "ended mut loans"];
+            { value = v0.value; ty }
+        | AEndedIgnoredMutLoan e0, AEndedIgnoredMutLoan e1
+          when ended_loans_match e0.child e0.given_back e0.given_back_meta
+                 e1.child e1.given_back e1.given_back_meta ->
+            [%ldebug "ended ignored mut loans"];
+            { value = v0.value; ty }
         | _ -> [%craise_recover] M.recover M.span "Unreachable")
     | ASymbolic (pm0, proj0), ASymbolic (pm1, proj1) -> begin
         [%ldebug "Matching symbolic avalues"];

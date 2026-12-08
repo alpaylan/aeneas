@@ -28,13 +28,13 @@ variable [Aeneas.Std.Libm]
 /-- [float_casts::cast32]:
     Source: 'tests/src/float-casts.rs', lines 3:0-5:1
     Visibility: public -/
-def cast32 (x : F32) : Result Std.U32 := do
+def cast32 (x : Std.F32) : Result Std.U32 := do
   ok (FScalar.toUScalarSat .U32 x)
 
 /-- [float_casts::cast64]:
     Source: 'tests/src/float-casts.rs', lines 7:0-9:1
     Visibility: public -/
-def cast64 (x : F64) : Result Std.U64 := do
+def cast64 (x : Std.F64) : Result Std.U64 := do
   ok (FScalar.toUScalarSat .U64 x)
 
 end float_casts

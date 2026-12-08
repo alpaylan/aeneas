@@ -32,7 +32,7 @@ variable [Aeneas.Std.Libm]
 inductive BucketReduction where
 | Failure : BucketReduction
 | Success : BucketReduction
-| OverConsumption : F64 → BucketReduction
+| OverConsumption : Std.F64 → BucketReduction
 
 /-- [issue_828_float::{impl core::clone::Clone for issue_828_float::BucketReduction}::clone]:
     Source: 'tests/src/issue-828-float.rs', lines 6:9-6:14
@@ -100,13 +100,13 @@ def test_create : Result BucketReduction := do
 /-- [issue_828_float::test_divide]:
     Source: 'tests/src/issue-828-float.rs', lines 17:0-19:1
     Visibility: public -/
-def test_divide (x : F64) (y : F64) : Result BucketReduction := do
+def test_divide (x : Std.F64) (y : Std.F64) : Result BucketReduction := do
   ok (BucketReduction.OverConsumption (FScalar.div x y))
 
 /-- [issue_828_float::pick]:
     Source: 'tests/src/issue-828-float.rs', lines 22:0-28:1
     Visibility: public -/
-def pick (x : F64) (y : F64) (first : Bool) : Result F64 := do
+def pick (x : Std.F64) (y : Std.F64) (first : Bool) : Result Std.F64 := do
   if first
   then ok x
   else ok y
@@ -115,7 +115,7 @@ def pick (x : F64) (y : F64) (first : Bool) : Result F64 := do
     Source: 'tests/src/issue-828-float.rs', lines 30:0-32:1
     Visibility: public -/
 def clone_values
-  (values : alloc.vec.Vec F64) : Result (alloc.vec.Vec F64) := do
+  (values : alloc.vec.Vec Std.F64) : Result (alloc.vec.Vec Std.F64) := do
   alloc.vec.CloneVec.clone F64.Insts.CoreCloneClone values
 
 /-- [issue_828_float::test_bucket]:
@@ -155,17 +155,17 @@ def test_bucket : Result Unit := do
       nan_bucket
   massert b4
   let source ←
-    alloc.vec.Vec.push (alloc.vec.Vec.new F64) (FScalar.lit .F64
+    alloc.vec.Vec.push (alloc.vec.Vec.new Std.F64) (FScalar.lit .F64
       0x3ff0000000000000)
   let source1 ←
     alloc.vec.Vec.push source (FScalar.lit .F64 0x8000000000000000)
   let values ← clone_values source1
   let fl2 ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice F64) values
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.F64) values
       0#usize
   massert (FScalar.eq fl2 (FScalar.lit .F64 0x3ff0000000000000))
   let fl3 ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice F64) values
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.F64) values
       1#usize
   massert (FScalar.eq (FScalar.div (FScalar.lit .F64 0x3ff0000000000000) fl3)
     (FScalar.div (FScalar.lit .F64 0xbff0000000000000) (FScalar.lit .F64 0x0)))

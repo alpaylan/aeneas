@@ -28,7 +28,7 @@ variable [Aeneas.Std.Libm]
 /-- [float128::add]:
     Source: 'tests/src/float128.rs', lines 4:0-6:1
     Visibility: public -/
-def add (x : F128) (y : F128) : Result F128 := do
+def add (x : Std.F128) (y : Std.F128) : Result Std.F128 := do
   ok (FScalar.add x y)
 
 end float128

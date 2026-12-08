@@ -28,13 +28,13 @@ variable [Aeneas.Std.Libm]
 /-- [float_nan::nan32]:
     Source: 'tests/src/float-nan.rs', lines 3:0-5:1
     Visibility: public -/
-def nan32 : Result F32 := do
+def nan32 : Result Std.F32 := do
   ok (FScalar.lit .F32 0x7fc00000)
 
 /-- [float_nan::nan64]:
     Source: 'tests/src/float-nan.rs', lines 7:0-9:1
     Visibility: public -/
-def nan64 : Result F64 := do
+def nan64 : Result Std.F64 := do
   ok (FScalar.lit .F64 0x7ff8000000000000)
 
 end float_nan

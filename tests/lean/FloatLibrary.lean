@@ -38,14 +38,15 @@ structure core.ops.arith.Add (Self : Type _) (Rhs : Type _) (Self_Output :
     Source: '/rustc/library/core/src/ops/arith.rs', lines 98:8-98:29; this code is generated from a macro invocation at: '/rustc/library/core/src/ops/arith.rs', lines 113:0-113:82
     Name pattern: [core::ops::arith::Add<f64, f64, f64>] -/
 @[reducible, rust_trait_impl "core::ops::arith::Add<f64, f64, f64>"]
-def F64.Insts.CoreOpsArithAddF64F64 : core.ops.arith.Add F64 F64 F64 := {
+def F64.Insts.CoreOpsArithAddF64F64 : core.ops.arith.Add Std.F64 Std.F64
+  Std.F64 := {
   add := F64.Insts.CoreOpsArithAddF64F64.add
 }
 
 /-- [float_library::methods]:
     Source: 'tests/src/float-library.rs', lines 8:0-10:1
     Visibility: public -/
-def methods (x : F64) (y : F64) : Result F64 := do
+def methods (x : Std.F64) (y : Std.F64) : Result Std.F64 := do
   let fl ← lift (core.f64.F64.abs x)
   let fl1 ← lift (std.f64.F64.sqrt fl)
   let fl2 ←
@@ -57,7 +58,7 @@ def methods (x : F64) (y : F64) : Result F64 := do
 /-- [float_library::min_max]:
     Source: 'tests/src/float-library.rs', lines 12:0-14:1
     Visibility: public -/
-def min_max (x : F32) (y : F32) : Result (F32 × F32) := do
+def min_max (x : Std.F32) (y : Std.F32) : Result (Std.F32 × Std.F32) := do
   let fl ← core.f32.F32.min x y
   let fl1 ← core.f32.F32.max x y
   ok (fl, fl1)
@@ -65,7 +66,7 @@ def min_max (x : F32) (y : F32) : Result (F32 × F32) := do
 /-- [float_library::bits]:
     Source: 'tests/src/float-library.rs', lines 16:0-18:1
     Visibility: public -/
-def bits (x : F64) : Result Std.U64 := do
+def bits (x : Std.F64) : Result Std.U64 := do
   let i ← core.f64.F64.to_bits x
   let i1 ← 1#u64 <<< 63#i32
   let i2 ← lift (i ^^^ i1)
@@ -75,7 +76,7 @@ def bits (x : F64) : Result Std.U64 := do
 /-- [float_library::bytes]:
     Source: 'tests/src/float-library.rs', lines 20:0-22:1
     Visibility: public -/
-def bytes (x : F32) : Result (Array Std.U8 4#usize) := do
+def bytes (x : Std.F32) : Result (Array Std.U8 4#usize) := do
   let a ← core.f32.F32.to_be_bytes x
   let fl ← lift (core.f32.F32.from_le_bytes a)
   core.f32.F32.to_le_bytes fl
@@ -83,7 +84,7 @@ def bytes (x : F32) : Result (Array Std.U8 4#usize) := do
 /-- [float_library::consts]:
     Source: 'tests/src/float-library.rs', lines 24:0-26:1
     Visibility: public -/
-def consts : Result (F64 × F64 × Std.U32 × Std.I32) := do
+def consts : Result (Std.F64 × Std.F64 × Std.U32 × Std.I32) := do
   ok (core.f64.consts.PI, core.f64.F64.NAN, core.f64.F64.MANTISSA_DIGITS,
     core.f64.F64.MIN_EXP)
 
@@ -91,7 +92,7 @@ def consts : Result (F64 × F64 × Std.U32 × Std.I32) := do
     Source: 'tests/src/float-library.rs', lines 28:0-30:1
     Visibility: public -/
 def predicates
-  (x : F64) : Result (Bool × Bool × (Option Ordering) × Ordering) := do
+  (x : Std.F64) : Result (Bool × Bool × (Option Ordering) × Ordering) := do
   let b ← lift (core.f64.F64.is_nan x)
   let b1 ← core.f64.F64.is_sign_negative x
   let o ← F64.Insts.CoreCmpPartialOrdF64.partial_cmp x (FScalar.lit .F64 0x0)
@@ -132,7 +133,8 @@ def generic_default
 /-- [float_library::through_generics]:
     Source: 'tests/src/float-library.rs', lines 44:0-46:1
     Visibility: public -/
-def through_generics (x : F64) (y : F64) : Result (F64 × Bool × F64) := do
+def through_generics
+  (x : Std.F64) (y : Std.F64) : Result (Std.F64 × Bool × Std.F64) := do
   let fl ←
     generic_add F64.Insts.CoreOpsArithAddF64F64 F64.Insts.CoreMarkerCopy x y
   let b ← generic_le F64.Insts.CoreCmpPartialOrdF64 x y
@@ -143,7 +145,7 @@ def through_generics (x : F64) (y : F64) : Result (F64 × Bool × F64) := do
 /-- [float_library::from_int]:
     Source: 'tests/src/float-library.rs', lines 48:0-50:1
     Visibility: public -/
-def from_int (x : Std.I32) (y : Std.U8) : Result F64 := do
+def from_int (x : Std.I32) (y : Std.U8) : Result Std.F64 := do
   let fl ← F64.Insts.CoreConvertFromI32.from x
   let fl1 ← F64.Insts.CoreConvertFromU8.from y
   ok (FScalar.add fl fl1)
@@ -151,13 +153,13 @@ def from_int (x : Std.I32) (y : Std.U8) : Result F64 := do
 /-- [float_library::unchecked]:
     Source: 'tests/src/float-library.rs', lines 52:0-54:1
     Visibility: public -/
-def unchecked (x : F64) : Result Std.I32 := do
+def unchecked (x : Std.F64) : Result Std.I32 := do
   core.f64.F64.to_int_unchecked F64.Insts.CoreConvertNumFloatToIntI32 x
 
 /-- [float_library::libm]:
     Source: 'tests/src/float-library.rs', lines 56:0-58:1
     Visibility: public -/
-def libm (x : F64) : Result F64 := do
+def libm (x : Std.F64) : Result Std.F64 := do
   let fl ← lift (std.f64.F64.sin x)
   let fl1 ← lift (std.f64.F64.ln_1p x)
   let fl2 ← lift (std.f64.F64.powi x 3#i32)

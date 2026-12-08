@@ -32,7 +32,7 @@ variable [Aeneas.Std.Libm]
 inductive BucketReduction where
 | Failure : BucketReduction
 | Success : BucketReduction
-| OverConsumption : F32 → BucketReduction
+| OverConsumption : Std.F32 → BucketReduction
 
 /-- [float32_traits::{impl core::clone::Clone for float32_traits::BucketReduction}::clone]:
     Source: 'tests/src/float32-traits.rs', lines 6:9-6:14
@@ -100,13 +100,13 @@ def test_create : Result BucketReduction := do
 /-- [float32_traits::test_divide]:
     Source: 'tests/src/float32-traits.rs', lines 17:0-19:1
     Visibility: public -/
-def test_divide (x : F32) (y : F32) : Result BucketReduction := do
+def test_divide (x : Std.F32) (y : Std.F32) : Result BucketReduction := do
   ok (BucketReduction.OverConsumption (FScalar.div x y))
 
 /-- [float32_traits::pick]:
     Source: 'tests/src/float32-traits.rs', lines 22:0-28:1
     Visibility: public -/
-def pick (x : F32) (y : F32) (first : Bool) : Result F32 := do
+def pick (x : Std.F32) (y : Std.F32) (first : Bool) : Result Std.F32 := do
   if first
   then ok x
   else ok y
@@ -115,7 +115,7 @@ def pick (x : F32) (y : F32) (first : Bool) : Result F32 := do
     Source: 'tests/src/float32-traits.rs', lines 30:0-32:1
     Visibility: public -/
 def clone_values
-  (values : alloc.vec.Vec F32) : Result (alloc.vec.Vec F32) := do
+  (values : alloc.vec.Vec Std.F32) : Result (alloc.vec.Vec Std.F32) := do
   alloc.vec.CloneVec.clone F32.Insts.CoreCloneClone values
 
 /-- [float32_traits::duplicate]:
@@ -130,7 +130,7 @@ def duplicate
 /-- [float32_traits::duplicate_f32]:
     Source: 'tests/src/float32-traits.rs', lines 39:0-41:1
     Visibility: public -/
-def duplicate_f32 (x : F32) : Result (F32 × F32) := do
+def duplicate_f32 (x : Std.F32) : Result (Std.F32 × Std.F32) := do
   duplicate F32.Insts.CoreMarkerCopy x
 
 /-- [float32_traits::test_bucket]:
@@ -167,15 +167,16 @@ def test_bucket : Result Unit := do
       nan_bucket
   massert b4
   let source ←
-    alloc.vec.Vec.push (alloc.vec.Vec.new F32) (FScalar.lit .F32 0x3f800000)
+    alloc.vec.Vec.push (alloc.vec.Vec.new Std.F32) (FScalar.lit .F32
+      0x3f800000)
   let source1 ← alloc.vec.Vec.push source (FScalar.lit .F32 0x80000000)
   let values ← clone_values source1
   let fl2 ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice F32) values
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.F32) values
       0#usize
   massert (FScalar.eq fl2 (FScalar.lit .F32 0x3f800000))
   let fl3 ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice F32) values
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.F32) values
       1#usize
   massert (FScalar.eq (FScalar.div (FScalar.lit .F32 0x3f800000) fl3)
     (FScalar.div (FScalar.lit .F32 0xbf800000) (FScalar.lit .F32 0x0)))

@@ -28,7 +28,7 @@ variable [Aeneas.Std.Libm]
 /-- [float16::pick]:
     Source: 'tests/src/float16.rs', lines 4:0-10:1
     Visibility: public -/
-def pick (x : F16) (y : F16) (first : Bool) : Result F16 := do
+def pick (x : Std.F16) (y : Std.F16) (first : Bool) : Result Std.F16 := do
   if first
   then ok x
   else ok y
@@ -36,7 +36,7 @@ def pick (x : F16) (y : F16) (first : Bool) : Result F16 := do
 /-- [float16::add]:
     Source: 'tests/src/float16.rs', lines 12:0-14:1
     Visibility: public -/
-def add (x : F16) (y : F16) : Result F16 := do
+def add (x : Std.F16) (y : Std.F16) : Result Std.F16 := do
   ok (FScalar.add x y)
 
 end float16

@@ -28,145 +28,145 @@ variable [Aeneas.Std.Libm]
 /-- [float32_ops::add]:
     Source: 'tests/src/float32-ops.rs', lines 5:0-7:1
     Visibility: public -/
-def add (x : F32) (y : F32) : Result F32 := do
+def add (x : Std.F32) (y : Std.F32) : Result Std.F32 := do
   ok (FScalar.add x y)
 
 /-- [float32_ops::sub]:
     Source: 'tests/src/float32-ops.rs', lines 8:0-10:1
     Visibility: public -/
-def sub (x : F32) (y : F32) : Result F32 := do
+def sub (x : Std.F32) (y : Std.F32) : Result Std.F32 := do
   ok (FScalar.sub x y)
 
 /-- [float32_ops::mul]:
     Source: 'tests/src/float32-ops.rs', lines 11:0-13:1
     Visibility: public -/
-def mul (x : F32) (y : F32) : Result F32 := do
+def mul (x : Std.F32) (y : Std.F32) : Result Std.F32 := do
   ok (FScalar.mul x y)
 
 /-- [float32_ops::div]:
     Source: 'tests/src/float32-ops.rs', lines 14:0-16:1
     Visibility: public -/
-def div (x : F32) (y : F32) : Result F32 := do
+def div (x : Std.F32) (y : Std.F32) : Result Std.F32 := do
   ok (FScalar.div x y)
 
 /-- [float32_ops::neg]:
     Source: 'tests/src/float32-ops.rs', lines 17:0-19:1
     Visibility: public -/
-def neg (x : F32) : Result F32 := do
+def neg (x : Std.F32) : Result Std.F32 := do
   ok (FScalar.neg x)
 
 /-- [float32_ops::eq]:
     Source: 'tests/src/float32-ops.rs', lines 20:0-22:1
     Visibility: public -/
-def eq (x : F32) (y : F32) : Result Bool := do
+def eq (x : Std.F32) (y : Std.F32) : Result Bool := do
   ok (FScalar.eq x y)
 
 /-- [float32_ops::ne]:
     Source: 'tests/src/float32-ops.rs', lines 23:0-25:1
     Visibility: public -/
-def ne (x : F32) (y : F32) : Result Bool := do
+def ne (x : Std.F32) (y : Std.F32) : Result Bool := do
   ok (FScalar.ne x y)
 
 /-- [float32_ops::lt]:
     Source: 'tests/src/float32-ops.rs', lines 26:0-28:1
     Visibility: public -/
-def lt (x : F32) (y : F32) : Result Bool := do
+def lt (x : Std.F32) (y : Std.F32) : Result Bool := do
   ok (FScalar.lt x y)
 
 /-- [float32_ops::le]:
     Source: 'tests/src/float32-ops.rs', lines 29:0-31:1
     Visibility: public -/
-def le (x : F32) (y : F32) : Result Bool := do
+def le (x : Std.F32) (y : Std.F32) : Result Bool := do
   ok (FScalar.le x y)
 
 /-- [float32_ops::gt]:
     Source: 'tests/src/float32-ops.rs', lines 32:0-34:1
     Visibility: public -/
-def gt (x : F32) (y : F32) : Result Bool := do
+def gt (x : Std.F32) (y : Std.F32) : Result Bool := do
   ok (FScalar.gt x y)
 
 /-- [float32_ops::ge]:
     Source: 'tests/src/float32-ops.rs', lines 35:0-37:1
     Visibility: public -/
-def ge (x : F32) (y : F32) : Result Bool := do
+def ge (x : Std.F32) (y : Std.F32) : Result Bool := do
   ok (FScalar.ge x y)
 
 /-- [float32_ops::positive_zero]:
     Source: 'tests/src/float32-ops.rs', lines 38:0-40:1
     Visibility: public -/
-def positive_zero : Result F32 := do
+def positive_zero : Result Std.F32 := do
   ok (FScalar.lit .F32 0x0)
 
 /-- [float32_ops::negative_zero]:
     Source: 'tests/src/float32-ops.rs', lines 41:0-43:1
     Visibility: public -/
-def negative_zero : Result F32 := do
+def negative_zero : Result Std.F32 := do
   ok (FScalar.lit .F32 0x80000000)
 
 /-- [float32_ops::literal]:
     Source: 'tests/src/float32-ops.rs', lines 44:0-46:1
     Visibility: public -/
-def literal : Result F32 := do
+def literal : Result Std.F32 := do
   ok (FScalar.lit .F32 0x3dcccccd)
 
 /-- [float32_ops::is_finite]:
     Source: 'tests/src/float32-ops.rs', lines 47:0-49:1
     Visibility: public -/
-def is_finite (x : F32) : Result Bool := do
+def is_finite (x : Std.F32) : Result Bool := do
   ok (core.f32.F32.is_finite x)
 
 /-- [float32_ops::abs]:
     Source: 'tests/src/float32-ops.rs', lines 50:0-52:1
     Visibility: public -/
-def abs (x : F32) : Result F32 := do
+def abs (x : Std.F32) : Result Std.F32 := do
   ok (core.f32.F32.abs x)
 
 /-- [float32_ops::sqrt]:
     Source: 'tests/src/float32-ops.rs', lines 53:0-55:1
     Visibility: public -/
-def sqrt (x : F32) : Result F32 := do
+def sqrt (x : Std.F32) : Result Std.F32 := do
   ok (std.f32.F32.sqrt x)
 
 /-- [float32_ops::subnormal]:
     Source: 'tests/src/float32-ops.rs', lines 56:0-58:1
     Visibility: public -/
-def subnormal : Result F32 := do
+def subnormal : Result Std.F32 := do
   ok (FScalar.lit .F32 0x1)
 
 /-- [float32_ops::max_finite]:
     Source: 'tests/src/float32-ops.rs', lines 59:0-61:1
     Visibility: public -/
-def max_finite : Result F32 := do
+def max_finite : Result Std.F32 := do
   ok (FScalar.lit .F32 0x7f7fffff)
 
 /-- [float32_ops::rounding_worst_case]:
     Source: 'tests/src/float32-ops.rs', lines 62:0-64:1
     Visibility: public -/
-def rounding_worst_case : Result F32 := do
+def rounding_worst_case : Result Std.F32 := do
   ok (FScalar.lit .F32 0x10fe628e)
 
 /-- [float32_ops::min_positive_normal]:
     Source: 'tests/src/float32-ops.rs', lines 67:0-69:1
     Visibility: public -/
-def min_positive_normal : Result F32 := do
+def min_positive_normal : Result Std.F32 := do
   ok (FScalar.lit .F32 0x800000)
 
 /-- [float32_ops::epsilon]:
     Source: 'tests/src/float32-ops.rs', lines 70:0-72:1
     Visibility: public -/
-def epsilon : Result F32 := do
+def epsilon : Result Std.F32 := do
   ok (FScalar.lit .F32 0x34000000)
 
 /-- [float32_ops::positive_infinity]:
     Source: 'tests/src/float32-ops.rs', lines 73:0-75:1
     Visibility: public -/
-def positive_infinity : Result F32 := do
+def positive_infinity : Result Std.F32 := do
   ok (FScalar.lit .F32 0x7f800000)
 
 /-- [float32_ops::negative_infinity]:
     Source: 'tests/src/float32-ops.rs', lines 76:0-78:1
     Visibility: public -/
-def negative_infinity : Result F32 := do
+def negative_infinity : Result Std.F32 := do
   ok (FScalar.lit .F32 0xff800000)
 
 /-- [float32_ops::test_arithmetic]:

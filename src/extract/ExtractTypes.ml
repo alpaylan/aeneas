@@ -333,13 +333,18 @@ let extract_literal_type (ctx : extraction_ctx) (fmt : F.formatter)
   match ty with
   | TBool -> F.pp_print_string fmt (lean_prelude_type ctx (bool_name ()))
   | TChar -> F.pp_print_string fmt (lean_prelude_type ctx (char_name ()))
+  (* The scalar types are qualified in Lean ([Std.U32], [Std.F64]): the crate
+     may define a type of the same name, for instance [fl::F64], which is
+     [fl.F64] and which a bare [F64] would resolve to inside [namespace fl]. *)
   | TInt int_ty ->
       let prefix = if backend () = Lean then "Std." else "" in
       F.pp_print_string fmt (prefix ^ int_name (Signed int_ty))
   | TUInt int_ty ->
       let prefix = if backend () = Lean then "Std." else "" in
       F.pp_print_string fmt (prefix ^ int_name (Unsigned int_ty))
-  | TFloat float_ty -> F.pp_print_string fmt (float_name float_ty)
+  | TFloat float_ty ->
+      let prefix = if backend () = Lean then "Std." else "" in
+      F.pp_print_string fmt (prefix ^ float_name float_ty)
   | TPureNat -> F.pp_print_string fmt "ℕ"
   | TPureInt -> F.pp_print_string fmt "ℤ"
   | TPureString -> F.pp_print_string fmt (scalar_name ty)

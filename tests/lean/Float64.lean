@@ -28,127 +28,127 @@ variable [Aeneas.Std.Libm]
 /-- [float64::add]:
     Source: 'tests/src/float64.rs', lines 5:0-7:1
     Visibility: public -/
-def add (x : F64) (y : F64) : Result F64 := do
+def add (x : Std.F64) (y : Std.F64) : Result Std.F64 := do
   ok (FScalar.add x y)
 
 /-- [float64::sub]:
     Source: 'tests/src/float64.rs', lines 8:0-10:1
     Visibility: public -/
-def sub (x : F64) (y : F64) : Result F64 := do
+def sub (x : Std.F64) (y : Std.F64) : Result Std.F64 := do
   ok (FScalar.sub x y)
 
 /-- [float64::mul]:
     Source: 'tests/src/float64.rs', lines 11:0-13:1
     Visibility: public -/
-def mul (x : F64) (y : F64) : Result F64 := do
+def mul (x : Std.F64) (y : Std.F64) : Result Std.F64 := do
   ok (FScalar.mul x y)
 
 /-- [float64::div]:
     Source: 'tests/src/float64.rs', lines 14:0-16:1
     Visibility: public -/
-def div (x : F64) (y : F64) : Result F64 := do
+def div (x : Std.F64) (y : Std.F64) : Result Std.F64 := do
   ok (FScalar.div x y)
 
 /-- [float64::neg]:
     Source: 'tests/src/float64.rs', lines 17:0-19:1
     Visibility: public -/
-def neg (x : F64) : Result F64 := do
+def neg (x : Std.F64) : Result Std.F64 := do
   ok (FScalar.neg x)
 
 /-- [float64::eq]:
     Source: 'tests/src/float64.rs', lines 20:0-22:1
     Visibility: public -/
-def eq (x : F64) (y : F64) : Result Bool := do
+def eq (x : Std.F64) (y : Std.F64) : Result Bool := do
   ok (FScalar.eq x y)
 
 /-- [float64::ne]:
     Source: 'tests/src/float64.rs', lines 23:0-25:1
     Visibility: public -/
-def ne (x : F64) (y : F64) : Result Bool := do
+def ne (x : Std.F64) (y : Std.F64) : Result Bool := do
   ok (FScalar.ne x y)
 
 /-- [float64::lt]:
     Source: 'tests/src/float64.rs', lines 26:0-28:1
     Visibility: public -/
-def lt (x : F64) (y : F64) : Result Bool := do
+def lt (x : Std.F64) (y : Std.F64) : Result Bool := do
   ok (FScalar.lt x y)
 
 /-- [float64::le]:
     Source: 'tests/src/float64.rs', lines 29:0-31:1
     Visibility: public -/
-def le (x : F64) (y : F64) : Result Bool := do
+def le (x : Std.F64) (y : Std.F64) : Result Bool := do
   ok (FScalar.le x y)
 
 /-- [float64::gt]:
     Source: 'tests/src/float64.rs', lines 32:0-34:1
     Visibility: public -/
-def gt (x : F64) (y : F64) : Result Bool := do
+def gt (x : Std.F64) (y : Std.F64) : Result Bool := do
   ok (FScalar.gt x y)
 
 /-- [float64::ge]:
     Source: 'tests/src/float64.rs', lines 35:0-37:1
     Visibility: public -/
-def ge (x : F64) (y : F64) : Result Bool := do
+def ge (x : Std.F64) (y : Std.F64) : Result Bool := do
   ok (FScalar.ge x y)
 
 /-- [float64::positive_zero]:
     Source: 'tests/src/float64.rs', lines 38:0-40:1
     Visibility: public -/
-def positive_zero : Result F64 := do
+def positive_zero : Result Std.F64 := do
   ok (FScalar.lit .F64 0x0)
 
 /-- [float64::negative_zero]:
     Source: 'tests/src/float64.rs', lines 41:0-43:1
     Visibility: public -/
-def negative_zero : Result F64 := do
+def negative_zero : Result Std.F64 := do
   ok (FScalar.lit .F64 0x8000000000000000)
 
 /-- [float64::literal]:
     Source: 'tests/src/float64.rs', lines 44:0-46:1
     Visibility: public -/
-def literal : Result F64 := do
+def literal : Result Std.F64 := do
   ok (FScalar.lit .F64 0x3fb999999999999a)
 
 /-- [float64::is_finite]:
     Source: 'tests/src/float64.rs', lines 47:0-49:1
     Visibility: public -/
-def is_finite (x : F64) : Result Bool := do
+def is_finite (x : Std.F64) : Result Bool := do
   ok (core.f64.F64.is_finite x)
 
 /-- [float64::abs]:
     Source: 'tests/src/float64.rs', lines 50:0-52:1
     Visibility: public -/
-def abs (x : F64) : Result F64 := do
+def abs (x : Std.F64) : Result Std.F64 := do
   ok (core.f64.F64.abs x)
 
 /-- [float64::sqrt]:
     Source: 'tests/src/float64.rs', lines 53:0-55:1
     Visibility: public -/
-def sqrt (x : F64) : Result F64 := do
+def sqrt (x : Std.F64) : Result Std.F64 := do
   ok (std.f64.F64.sqrt x)
 
 /-- [float64::subnormal]:
     Source: 'tests/src/float64.rs', lines 56:0-58:1
     Visibility: public -/
-def subnormal : Result F64 := do
+def subnormal : Result Std.F64 := do
   ok (FScalar.lit .F64 0x1)
 
 /-- [float64::max_finite]:
     Source: 'tests/src/float64.rs', lines 59:0-61:1
     Visibility: public -/
-def max_finite : Result F64 := do
+def max_finite : Result Std.F64 := do
   ok (FScalar.lit .F64 0x7fefffffffffffff)
 
 /-- [float64::positive_infinity]:
     Source: 'tests/src/float64.rs', lines 62:0-64:1
     Visibility: public -/
-def positive_infinity : Result F64 := do
+def positive_infinity : Result Std.F64 := do
   ok (FScalar.lit .F64 0x7ff0000000000000)
 
 /-- [float64::negative_infinity]:
     Source: 'tests/src/float64.rs', lines 65:0-67:1
     Visibility: public -/
-def negative_infinity : Result F64 := do
+def negative_infinity : Result Std.F64 := do
   ok (FScalar.lit .F64 0xfff0000000000000)
 
 /-- [float64::test_arithmetic]:

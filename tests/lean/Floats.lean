@@ -28,110 +28,110 @@ variable [Aeneas.Std.Libm]
 /-- [floats::f64_id]:
     Source: 'tests/src/floats.rs', lines 5:0-7:1
     Visibility: public -/
-def f64_id (x : F64) : Result F64 := do
+def f64_id (x : Std.F64) : Result Std.F64 := do
   ok x
 
 /-- [floats::f64_add]:
     Source: 'tests/src/floats.rs', lines 9:0-11:1
     Visibility: public -/
-def f64_add (x : F64) (y : F64) : Result F64 := do
+def f64_add (x : Std.F64) (y : Std.F64) : Result Std.F64 := do
   ok (FScalar.add x y)
 
 /-- [floats::f64_sub]:
     Source: 'tests/src/floats.rs', lines 13:0-15:1
     Visibility: public -/
-def f64_sub (x : F64) (y : F64) : Result F64 := do
+def f64_sub (x : Std.F64) (y : Std.F64) : Result Std.F64 := do
   ok (FScalar.sub x y)
 
 /-- [floats::f64_mul]:
     Source: 'tests/src/floats.rs', lines 17:0-19:1
     Visibility: public -/
-def f64_mul (x : F64) (y : F64) : Result F64 := do
+def f64_mul (x : Std.F64) (y : Std.F64) : Result Std.F64 := do
   ok (FScalar.mul x y)
 
 /-- [floats::f64_div]:
     Source: 'tests/src/floats.rs', lines 21:0-23:1
     Visibility: public -/
-def f64_div (x : F64) (y : F64) : Result F64 := do
+def f64_div (x : Std.F64) (y : Std.F64) : Result Std.F64 := do
   ok (FScalar.div x y)
 
 /-- [floats::f64_rem]:
     Source: 'tests/src/floats.rs', lines 25:0-27:1
     Visibility: public -/
-def f64_rem (x : F64) (y : F64) : Result F64 := do
+def f64_rem (x : Std.F64) (y : Std.F64) : Result Std.F64 := do
   ok (FScalar.rem x y)
 
 /-- [floats::f64_neg]:
     Source: 'tests/src/floats.rs', lines 29:0-31:1
     Visibility: public -/
-def f64_neg (x : F64) : Result F64 := do
+def f64_neg (x : Std.F64) : Result Std.F64 := do
   ok (FScalar.neg x)
 
 /-- [floats::f64_literal]:
     Source: 'tests/src/floats.rs', lines 33:0-37:1
     Visibility: public -/
-def f64_literal : Result F64 := do
+def f64_literal : Result Std.F64 := do
   ok (FScalar.add (FScalar.lit .F64 0x3ff0000000000000) (FScalar.lit .F64
     0x3ff8000000000000))
 
 /-- [floats::f64_le]:
     Source: 'tests/src/floats.rs', lines 39:0-41:1
     Visibility: public -/
-def f64_le (x : F64) (y : F64) : Result Bool := do
+def f64_le (x : Std.F64) (y : Std.F64) : Result Bool := do
   ok (FScalar.le x y)
 
 /-- [floats::f64_eq]:
     Source: 'tests/src/floats.rs', lines 43:0-45:1
     Visibility: public -/
-def f64_eq (x : F64) (y : F64) : Result Bool := do
+def f64_eq (x : Std.F64) (y : Std.F64) : Result Bool := do
   ok (FScalar.eq x y)
 
 /-- [floats::f64_ne]:
     Source: 'tests/src/floats.rs', lines 47:0-49:1
     Visibility: public -/
-def f64_ne (x : F64) (y : F64) : Result Bool := do
+def f64_ne (x : Std.F64) (y : Std.F64) : Result Bool := do
   ok (FScalar.ne x y)
 
 /-- [floats::f32_add]:
     Source: 'tests/src/floats.rs', lines 51:0-53:1
     Visibility: public -/
-def f32_add (x : F32) (y : F32) : Result F32 := do
+def f32_add (x : Std.F32) (y : Std.F32) : Result Std.F32 := do
   ok (FScalar.add x y)
 
 /-- [floats::f32_literal]:
     Source: 'tests/src/floats.rs', lines 55:0-57:1
     Visibility: public -/
-def f32_literal : Result F32 := do
+def f32_literal : Result Std.F32 := do
   ok (FScalar.lit .F32 0x3fa00000)
 
 /-- [floats::u32_to_f32]:
     Source: 'tests/src/floats.rs', lines 59:0-61:1
     Visibility: public -/
-def u32_to_f32 (x : Std.U32) : Result F32 := do
+def u32_to_f32 (x : Std.U32) : Result Std.F32 := do
   ok (FScalar.ofUScalar .F32 x)
 
 /-- [floats::i32_to_f64]:
     Source: 'tests/src/floats.rs', lines 63:0-65:1
     Visibility: public -/
-def i32_to_f64 (x : Std.I32) : Result F64 := do
+def i32_to_f64 (x : Std.I32) : Result Std.F64 := do
   ok (FScalar.ofIScalar .F64 x)
 
 /-- [floats::f32_to_f64]:
     Source: 'tests/src/floats.rs', lines 67:0-69:1
     Visibility: public -/
-def f32_to_f64 (x : F32) : Result F64 := do
+def f32_to_f64 (x : Std.F32) : Result Std.F64 := do
   ok (FScalar.cast .F64 x)
 
 /-- [floats::f64_to_f32]:
     Source: 'tests/src/floats.rs', lines 71:0-73:1
     Visibility: public -/
-def f64_to_f32 (x : F64) : Result F32 := do
+def f64_to_f32 (x : Std.F64) : Result Std.F32 := do
   ok (FScalar.cast .F32 x)
 
 /-- [floats::f64_to_u64]:
     Source: 'tests/src/floats.rs', lines 75:0-77:1
     Visibility: public -/
-def f64_to_u64 (x : F64) : Result Std.U64 := do
+def f64_to_u64 (x : Std.F64) : Result Std.U64 := do
   ok (FScalar.toUScalarSat .U64 x)
 
 /-- [floats::test_f64_arithmetic]:

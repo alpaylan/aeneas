@@ -28,13 +28,13 @@ variable [Aeneas.Std.Libm]
 /-- [float_rem::remainder32]:
     Source: 'tests/src/float-rem.rs', lines 3:0-5:1
     Visibility: public -/
-def remainder32 (x : F32) (y : F32) : Result F32 := do
+def remainder32 (x : Std.F32) (y : Std.F32) : Result Std.F32 := do
   ok (FScalar.rem x y)
 
 /-- [float_rem::remainder64]:
     Source: 'tests/src/float-rem.rs', lines 7:0-9:1
     Visibility: public -/
-def remainder64 (x : F64) (y : F64) : Result F64 := do
+def remainder64 (x : Std.F64) (y : Std.F64) : Result Std.F64 := do
   ok (FScalar.rem x y)
 
 end float_rem

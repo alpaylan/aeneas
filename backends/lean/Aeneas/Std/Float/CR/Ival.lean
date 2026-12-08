@@ -20,13 +20,33 @@ relative, and tiny or huge values cost no more than values near 1.
   enclosure statement (`CRSpec/Ival.lean`) is about the reals an interval contains.
 
 Everything is `Nat`/`Int` arithmetic that the kernel accelerates with GMP. Powers of two are
-`Nat` powers (`pow2`), never `Int` powers, which the kernel would unfold one factor at a time.
+`Nat` shifts (`pow2`), never `Int` powers, which the kernel would unfold one factor at a time.
 -/
 
 namespace Aeneas.Std.IEEE.CR
 
+/-- `⌊log₂ n⌋` (`0` for `n = 0`), equal to `Nat.log2` (`fastLog2_eq`). The core's `log2` always
+runs a 64-step binary search over shift amounts up to `2^63`, which costs bignum arithmetic in
+compiled code; here the search first finds the smallest `j` with `n < 2^(2^j)`, then runs the
+core's `log2Search j`. Both phases use `O(log log n)` GMP shifts, in the kernel and compiled. -/
+def fastLog2Up (n : Nat) : (fuel j : Nat) → Nat
+  | 0, _ => Nat.log2 n
+  | fuel + 1, j => if n >>> 2 ^ j = 0 then log2Search j n 0 else fastLog2Up n fuel (j + 1)
+
+def fastLog2 (n : Nat) : Nat := fastLog2Up n 64 0
+
+theorem fastLog2Up_eq (n : Nat) : ∀ fuel j, fastLog2Up n fuel j = Nat.log2 n
+  | 0, _ => rfl
+  | fuel + 1, j => by
+    unfold fastLog2Up
+    split
+    · next h => exact log2Search_eq_of_shift j n h
+    · exact fastLog2Up_eq n fuel (j + 1)
+
+theorem fastLog2_eq (n : Nat) : fastLog2 n = Nat.log2 n := fastLog2Up_eq n 64 0
+
 /-- `2^k` as an integer. -/
-def pow2 (k : Nat) : Int := ((2 ^ k : Nat) : Int)
+def pow2 (k : Nat) : Int := ((1 <<< k : Nat) : Int)
 
 /-- `z · 2^k`. -/
 def shl (z : Int) (k : Nat) : Int := z * pow2 k
@@ -38,7 +58,7 @@ def fdiv (z d : Int) : Int := z / d
 def cdiv (z d : Int) : Int := -((-z) / d)
 
 /-- The binary logarithm of `|z|` (`0` for `z = 0`). -/
-def ilog2 (z : Int) : Nat := log2 z.natAbs
+def ilog2 (z : Int) : Nat := fastLog2 z.natAbs
 
 /-- `⌈√n⌉`. -/
 def isqrtCeil (n : Nat) : Nat := let r := isqrt n; if r * r = n then r else r + 1
@@ -100,7 +120,7 @@ def trim (prec : Nat) (a : Ival) : Ival :=
 
 /-- `a / n` for a positive integer `n`, rounded outward to `prec + 1` bits. -/
 def divNat (prec : Nat) (a : Ival) (n : Nat) : Ival :=
-  let s := prec + log2 n + 1
+  let s := prec + fastLog2 n + 1
   trim prec ⟨fdiv (shl a.lo s) n, cdiv (shl a.hi s) n, a.ex - s⟩
 
 /-- `{1/x | x ∈ a}` for `a > 0`, rounded outward to `prec + 1` bits. -/

@@ -55,7 +55,7 @@ end Rounded
 with `p + 2` bits (`Located.Guarded p`), if both endpoints have the same integer part and the
 same location in it. -/
 def locateMag (p : Nat) (s : Bool) (A B : Nat) (ex : Int) : Option Located :=
-  let k := log2 A - (p + 1)
+  let k := fastLog2 A - (p + 1)
   let (nA, lA) := shiftLoc A k .exact
   let (nB, lB) := shiftLoc B k .exact
   if nA = nB ∧ lA = lB ∧ (A = B ∨ lA = .below ∨ lA = .above) then some ⟨s, nA, ex + k, lA⟩

@@ -59,6 +59,7 @@ package «tests» {}
 @[default_target] lean_lib FloatLibrary
 @[default_target] lean_lib FloatNan
 @[default_target] lean_lib FloatRem
+@[default_target] lean_lib FloatSharedSubexpr
 @[default_target] lean_lib Floats
 @[default_target] lean_lib FloatShadow
 @[default_target] lean_lib FnItemArg

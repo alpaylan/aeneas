@@ -2587,6 +2587,210 @@ let fix_anon_const_initializers (crate : crate) (f : fun_decl) : fun_decl =
     }
   else f
 
+(** Remove the trait clauses of the compiler intrinsics.
+
+    An intrinsic ([IntrinsicBody]) has no body: the compiler implements it for
+    each type it is instantiated with, so its trait bounds ([T: Copy],
+    [T: IntegerPrimitive], ...) only restrict these types and carry no
+    information. Keeping them as arguments creates dependencies which do not
+    exist in the semantics, and these dependencies can be cyclic: the method
+    [<u8 as Ord>::min] calls [integer_min::<u8>] with the implementation
+    [IntegerPrimitive for u8], whose parent clause is [Ord for u8] itself, so
+    the trait implementation, its method and [IntegerPrimitive for u8] form a
+    mutually recursive group that the backends can not express.
+
+    We remove the trait clauses of every intrinsic which is not mapped to a
+    builtin definition (the builtins have a fixed signature), and whose
+    signature does not refer to them (through associated types, for
+    instance), together with the corresponding trait references at the call
+    sites. *)
+let erase_intrinsic_trait_clauses (crate : crate) : crate =
+  let ctx = Charon.NameMatcher.ctx_from_crate crate in
+  let refers_to_clauses (f : fun_decl) : bool =
+    let visitor =
+      object
+        inherit [_] iter_fun_sig
+        method! visit_Clause _ _ _ = raise Found
+        method! visit_ParentClause _ _ _ _ = raise Found
+      end
+    in
+    try
+      visitor#visit_fun_sig () f.signature;
+      f.generics.trait_type_constraints <> []
+    with Found -> true
+  in
+  let erased =
+    FunDeclId.Map.filter
+      (fun _ (f : fun_decl) ->
+        match f.body with
+        | IntrinsicBody _ ->
+            f.generics.trait_clauses <> []
+            && (not
+                  (ExtractBuiltin.NameMatcherMap.mem ctx f.item_meta.name
+                     (ExtractBuiltin.builtin_funs_map ())))
+            && not (refers_to_clauses f)
+        | _ -> false)
+      crate.fun_decls
+  in
+  if FunDeclId.Map.is_empty erased then crate
+  else
+    let is_erased id = FunDeclId.Map.mem id erased in
+    let erase_args (generics : generic_args) = { generics with trait_refs = [] } in
+    let visitor =
+      object
+        inherit [_] map_crate as super
+
+        method! visit_fn_ptr env (fn_ptr : fn_ptr) =
+          let fn_ptr = super#visit_fn_ptr env fn_ptr in
+          match fn_ptr.kind with
+          | Fun id when is_erased id ->
+              { fn_ptr with generics = erase_args fn_ptr.generics }
+          | _ -> fn_ptr
+
+        method! visit_fun_decl_ref env (r : fun_decl_ref) =
+          let r = super#visit_fun_decl_ref env r in
+          if is_erased r.id then { r with generics = erase_args r.generics }
+          else r
+
+        method! visit_fun_decl env (f : fun_decl) =
+          let f = super#visit_fun_decl env f in
+          if is_erased f.def_id then
+            { f with generics = { f.generics with trait_clauses = [] } }
+          else f
+      end
+    in
+    [%ldebug
+      Printf.sprintf "erase_intrinsic_trait_clauses: %d intrinsics"
+        (FunDeclId.Map.cardinal erased)];
+    visitor#visit_crate () crate
+
+(** Split the mixed declaration groups into their strongly connected components.
+
+    Charon computes the declaration groups before the pre-passes, which can
+    remove dependencies ({!erase_intrinsic_trait_clauses}, for instance). A
+    group which mixes several kinds of declarations (a type and a function, a
+    function and a trait implementation, ...) is not supported by the backends,
+    but it may be that its declarations are not actually mutually recursive any
+    more. We recompute the dependencies between the declarations of each mixed
+    group and replace the group by its strongly connected components, in
+    dependency order. The components which are still mixed stay mixed groups
+    (and are reported as before). *)
+let split_mixed_groups (crate : crate) : crate =
+  let deps_of (id : item_id) : Meta.AnyDeclIdSet.t * bool =
+    (* The ids that the declaration refers to, and whether it refers to itself
+       (its own id is visited once, as its [def_id]). *)
+    let deps = ref Meta.AnyDeclIdSet.empty in
+    let self_refs = ref 0 in
+    let add (i : item_id) =
+      if i = id then incr self_refs else deps := Meta.AnyDeclIdSet.add i !deps
+    in
+    let visitor =
+      object
+        inherit [_] iter_crate
+        method! visit_type_decl_id _ i = add (IdType i)
+        method! visit_fun_decl_id _ i = add (IdFun i)
+        method! visit_global_decl_id _ i = add (IdGlobal i)
+        method! visit_trait_decl_id _ i = add (IdTraitDecl i)
+        method! visit_trait_impl_id _ i = add (IdTraitImpl i)
+
+        (* The source of a function (the impl or trait it is a method of) is a
+           back-reference, not a use: a method only depends on its impl if its
+           signature or body does. Counting it would put every method in the
+           group of its impl, and with it every function the impl's other
+           methods call. *)
+        method! visit_fun_source _ _ = ()
+      end
+    in
+    (match id with
+    | IdType i ->
+        Option.iter (visitor#visit_type_decl ())
+          (TypeDeclId.Map.find_opt i crate.type_decls)
+    | IdFun i ->
+        Option.iter (visitor#visit_fun_decl ())
+          (FunDeclId.Map.find_opt i crate.fun_decls)
+    | IdGlobal i ->
+        Option.iter (visitor#visit_global_decl ())
+          (GlobalDeclId.Map.find_opt i crate.global_decls)
+    | IdTraitDecl i ->
+        Option.iter (visitor#visit_trait_decl ())
+          (TraitDeclId.Map.find_opt i crate.trait_decls)
+    | IdTraitImpl i ->
+        Option.iter (visitor#visit_trait_impl ())
+          (TraitImplId.Map.find_opt i crate.trait_impls));
+    (!deps, !self_refs > 1)
+  in
+  let group_of_component (ids : item_id list) (is_rec : bool) :
+      declaration_group =
+    let mk : type a. a list -> a g_declaration_group =
+     fun ids ->
+      match ids with
+      | [ id ] when not is_rec -> NonRecGroup id
+      | _ -> RecGroup ids
+    in
+    let all f = List.filter_map f ids in
+    let n = List.length ids in
+    let types = all (function IdType i -> Some i | _ -> None) in
+    let funs = all (function IdFun i -> Some i | _ -> None) in
+    let globals = all (function IdGlobal i -> Some i | _ -> None) in
+    let trait_decls = all (function IdTraitDecl i -> Some i | _ -> None) in
+    let trait_impls = all (function IdTraitImpl i -> Some i | _ -> None) in
+    if List.length types = n then TypeGroup (mk types)
+    else if List.length funs = n then FunGroup (mk funs)
+    else if List.length globals = n then GlobalGroup (mk globals)
+    else if List.length trait_decls = n then TraitDeclGroup (mk trait_decls)
+    else if List.length trait_impls = n then TraitImplGroup (mk trait_impls)
+    else MixedGroup (RecGroup ids)
+  in
+  (* Earlier passes remove declarations (the vtables, for instance) without
+     updating the groups: we only keep the declarations which still exist. *)
+  let exists (id : item_id) : bool =
+    match id with
+    | IdType i -> TypeDeclId.Map.mem i crate.type_decls
+    | IdFun i -> FunDeclId.Map.mem i crate.fun_decls
+    | IdGlobal i -> GlobalDeclId.Map.mem i crate.global_decls
+    | IdTraitDecl i -> TraitDeclId.Map.mem i crate.trait_decls
+    | IdTraitImpl i -> TraitImplId.Map.mem i crate.trait_impls
+  in
+  let split (ids : item_id list) : declaration_group list =
+    let ids = List.filter exists ids in
+    let members = Meta.AnyDeclIdSet.of_list ids in
+    let deps =
+      List.map
+        (fun id ->
+          let deps, self = deps_of id in
+          (id, (Meta.AnyDeclIdSet.inter deps members, self)))
+        ids
+    in
+    let module Scc = SCC.Make (Meta.OrderedAnyDeclId) in
+    let sccs =
+      Scc.compute
+        (List.map
+           (fun (id, (deps, _)) -> (id, Scc.S.of_list (Meta.AnyDeclIdSet.elements deps)))
+           deps)
+    in
+    List.map
+      (fun (_, component) ->
+        let is_rec =
+          match component with
+          | [ id ] -> snd (snd (List.find (fun (i, _) -> i = id) deps))
+          | _ -> true
+        in
+        group_of_component component is_rec)
+      (SCC.SccId.Map.bindings sccs.sccs)
+  in
+  match crate.declarations with
+  | None -> crate
+  | Some decls ->
+      let decls =
+        List.concat_map
+          (fun (g : declaration_group) ->
+            match g with
+            | MixedGroup g -> split (g_declaration_group_to_list g)
+            | _ -> [ g ])
+          decls
+      in
+      { crate with declarations = Some decls }
+
 let apply_passes (crate : crate) : crate =
   (* Passes that apply to the whole crate *)
   let crate = update_array_default crate in
@@ -2657,5 +2861,7 @@ let apply_passes (crate : crate) : crate =
   let crate = remove_vtables crate in
   let crate = rename_type_vars crate in
   let crate = simplify_trait_calls crate in
+  let crate = erase_intrinsic_trait_clauses crate in
+  let crate = split_mixed_groups crate in
   [%ltrace "After pre-passes:\n" ^ Print.crate_to_string crate ^ "\n"];
   crate

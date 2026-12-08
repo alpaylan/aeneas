@@ -513,6 +513,75 @@ def core.slice.index.SliceIndexRangeToUsizeSlice (T : Type _) :
   index_mut := core.slice.index.SliceIndexRangeToUsizeSlice.index_mut
 }
 
+/-! ## `SliceIndex<RangeToInclusive<usize>, [T]>`
+
+`..=end` indexes as `0..=end` (`core/src/slice/index.rs:752`): out of bounds when `end >= len`
+(`get` is `none`, `index` panics), else the prefix of length `end + 1`. -/
+
+@[expose, rust_fun "core::slice::index::{core::slice::index::SliceIndex<core::ops::range::RangeToInclusive<usize>, [@T], [@T]>}::get"]
+def core.slice.index.SliceIndexRangeToInclusiveUsizeSlice.get
+  {T : Type _} (r : core.ops.range.RangeToInclusive Usize) (s : Slice T) : Result (Option (Slice T)) :=
+  if r.end < s.length then
+    ok (some (.from (s.val.slice 0 (r.end.val + 1)) (by scalar_tac)))
+  else ok none
+
+@[expose, rust_fun "core::slice::index::{core::slice::index::SliceIndex<core::ops::range::RangeToInclusive<usize>, [@T], [@T]>}::get_mut"]
+def core.slice.index.SliceIndexRangeToInclusiveUsizeSlice.get_mut
+  {T : Type _} (r : core.ops.range.RangeToInclusive Usize) (s : Slice T) :
+  Result ((Option (Slice T)) × (Option (Slice T) → Slice T)) :=
+  if r.end < s.length then
+    ok (some (.from (s.val.slice 0 (r.end.val + 1)) (by scalar_tac)),
+        fun s' =>
+        match s' with
+        | none => s
+        | some s' =>
+          if h: s'.length = r.end.val + 1 then
+            .from (List.setSlice! s.val 0 s'.val) (by simp)
+          else s )
+  else ok (none, fun _ => s)
+
+@[expose, rust_fun "core::slice::index::{core::slice::index::SliceIndex<core::ops::range::RangeToInclusive<usize>, [@T], [@T]>}::get_unchecked"]
+def core.slice.index.SliceIndexRangeToInclusiveUsizeSlice.get_unchecked
+  {T : Type _} (_ : core.ops.range.RangeToInclusive Usize) (_ : ConstRawPtr (Slice T)) :
+  Result (ConstRawPtr (Slice T)) :=
+  -- As for `RangeTo`: raw pointers are not modelled yet
+  fail .undef
+
+@[expose, rust_fun "core::slice::index::{core::slice::index::SliceIndex<core::ops::range::RangeToInclusive<usize>, [@T], [@T]>}::get_unchecked_mut"]
+def core.slice.index.SliceIndexRangeToInclusiveUsizeSlice.get_unchecked_mut
+  {T : Type _} (_ : core.ops.range.RangeToInclusive Usize) (_ : MutRawPtr (Slice T)) :
+  Result (MutRawPtr (Slice T)) :=
+  -- As for `RangeTo`: raw pointers are not modelled yet
+  fail .undef
+
+@[expose, rust_fun "core::slice::index::{core::slice::index::SliceIndex<core::ops::range::RangeToInclusive<usize>, [@T], [@T]>}::index"]
+def core.slice.index.SliceIndexRangeToInclusiveUsizeSlice.index
+  {T : Type _} (r : core.ops.range.RangeToInclusive Usize) (s : Slice T) : Result (Slice T) :=
+  if r.end < s.length then
+    ok (.from (s.val.slice 0 (r.end.val + 1)) (by scalar_tac))
+  else fail .panic
+
+@[expose, rust_fun "core::slice::index::{core::slice::index::SliceIndex<core::ops::range::RangeToInclusive<usize>, [@T], [@T]>}::index_mut"]
+def core.slice.index.SliceIndexRangeToInclusiveUsizeSlice.index_mut
+  {T : Type _} (r : core.ops.range.RangeToInclusive Usize) (s : Slice T) :
+  Result ((Slice T) × (Slice T → Slice T)) :=
+  if r.end < s.length then
+    ok (.from (s.val.slice 0 (r.end.val + 1)) (by scalar_tac),
+        -- as for `RangeTo`: `setSlice!` is total in the length of the new prefix
+        fun s' => .from (List.setSlice! s.val 0 s'.val) (by simp))
+  else fail .panic
+
+@[expose, reducible, rust_trait_impl "core::slice::index::SliceIndex<core::ops::range::RangeToInclusive<usize>, [@T], [@T]>"]
+def core.slice.index.SliceIndexRangeToInclusiveUsizeSlice (T : Type _) :
+  core.slice.index.SliceIndex (core.ops.range.RangeToInclusive Usize) (Slice T) (Slice T) := {
+  get := core.slice.index.SliceIndexRangeToInclusiveUsizeSlice.get
+  get_mut := core.slice.index.SliceIndexRangeToInclusiveUsizeSlice.get_mut
+  get_unchecked := core.slice.index.SliceIndexRangeToInclusiveUsizeSlice.get_unchecked
+  get_unchecked_mut := core.slice.index.SliceIndexRangeToInclusiveUsizeSlice.get_unchecked_mut
+  index := core.slice.index.SliceIndexRangeToInclusiveUsizeSlice.index
+  index_mut := core.slice.index.SliceIndexRangeToInclusiveUsizeSlice.index_mut
+}
+
 /-! ## `SliceIndex<RangeFull, [T]>`
 
 Indexing a slice with `RangeFull` yields the whole slice. -/

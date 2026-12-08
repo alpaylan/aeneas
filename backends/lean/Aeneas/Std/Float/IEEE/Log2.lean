@@ -1,4 +1,5 @@
 module
+public import Aeneas.Std.Float.IEEE.Pow2
 @[expose] public section
 
 /-!
@@ -61,5 +62,10 @@ theorem log2_eq (n : Nat) : log2 n = Nat.log2 n := by
   split
   · next h => exact log2Search_eq_of_shift 64 n h
   · rfl
+
+/-- Compiled code computes `log2` as `Nat.log2` (the runtime's `lean_nat_log2`): the binary search
+is for the kernel, and compiled it costs dozens of GMP powers `2 ^ 2 ^ j` per call (most of the
+time of a compiled float operation). -/
+@[csimp] theorem log2_eq_fn : @log2 = @Nat.log2 := funext log2_eq
 
 end Aeneas.Std.IEEE

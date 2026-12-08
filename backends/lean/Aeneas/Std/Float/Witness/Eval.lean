@@ -29,7 +29,7 @@ value is `IEEEFloat.ofBits n`. Terms with free variables (including an abstract 
 instance) are not closed and are left alone.
 
 This module needs only Lean core and the float layer (no Mathlib), so the replay of the M1 kernel
-vectors (`aeneas-floats/m4/lean`) builds it on its own.
+vectors (`aeneas-floats/m4a/lean`) builds it on its own.
 -/
 
 namespace Aeneas.Std
@@ -119,7 +119,11 @@ meta unsafe def decideClosed (g : MVarId) : MetaM Bool := do
   unless b do throwError "float_eval: the goal is false:{indentExpr p}"
   let pf := mkApp3 (mkConst ``of_decide_eq_true) p dec
     (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))
-  g.assign (mkConst (← mkAuxLemma (kind? := `float_eval) [] p pf))
+  let lem ← try mkAuxLemma (kind? := `float_eval) [] p pf
+    catch ex => throwError "float_eval: compiled evaluation decides{indentExpr p}\nbut the kernel \
+      does not confirm it (a term that does not reduce in the kernel, such as `Result`'s `bind`?)\n\
+      {ex.toMessageData}"
+  g.assign (mkConst lem)
   return true
 
 /-- The float equations of an expression, as simp theorems. -/

@@ -10,9 +10,11 @@ the same loop unrolled at most `n` times, by structural recursion on `n`; out of
 diverges (`div`), so it never claims a result the loop does not have. Proved once:
 
 - `loop_of_fuel`: if the fuel-bounded unrolling returns `ok v`, so does `loop`;
-- `loop_spec_of_fuel`: any `spec` of the unrolling (total correctness) is a spec of `loop`;
-- `loop_of_reducesTo`: the kernel-evaluable form, `(loopFuel n body x).reducesTo v = true`,
-  which `decide +kernel` or `float_eval` decide for closed loops.
+- `loop_spec_of_fuel`: any `spec` of the unrolling (total correctness) is a spec of `loop`.
+
+`loopFuel` is unfolded by `simp only [loopFuel, body]`, the float leaves are `float_eval`, and
+`bind_ok` / `↓reduceIte` drive the control flow. `Result`'s `bind` does not reduce in the kernel,
+so `decide` on `(loopFuel n body x).reducesTo v` does not work; the simp route is the one to use.
 
 These are not float-specific; they lift the per-project `EvalCore.loop_eval` lemmas of the
 realfix proofs into the library.
@@ -32,13 +34,6 @@ theorem spec_iff_exists_ok {α : Type u} {r : Result α} {P : α → Prop} :
     | div => rw [Result.match.isDiv.1 hm] at h; exact (spec_div.1 h).elim
     | vis e k => rw [Result.match.isVis.1 hm] at h; exact ((spec_vis e k).1 h).elim
   · rintro ⟨v, rfl, hv⟩; exact (spec_ok v).2 hv
-
-theorem Result.eq_ok_of_reducesTo {β : Type v} [BEq β] [LawfulBEq β] {r : Result β} {v : β}
-    (h : r.reducesTo v = true) : r = ok v := by
-  unfold Result.reducesTo at h
-  split at h
-  · rename_i x hx; rw [Result.match.isOk.1 hx, beq_iff_eq.1 h]
-  · cases h
 
 /-- `loop body x`, unrolled at most `fuel` times. -/
 def loopFuel {α : Type u} {β : Type v} (body : α → Result (ControlFlow α β)) : Nat → α → Result β
@@ -76,11 +71,5 @@ theorem loop_of_fuel {α : Type u} {β : Type v} {body : α → Result (ControlF
   have := loop_spec_of_fuel n x hs
   obtain ⟨w, hw, rfl⟩ := spec_iff_exists_ok.1 this
   exact hw
-
-/-- The kernel-evaluable form. -/
-theorem loop_of_reducesTo {α : Type u} {β : Type v} [BEq β] [LawfulBEq β]
-    {body : α → Result (ControlFlow α β)} {n : Nat} {x : α} {v : β}
-    (h : (loopFuel body n x).reducesTo v = true) : loop body x = ok v :=
-  loop_of_fuel (Result.eq_ok_of_reducesTo h)
 
 end Aeneas.Std

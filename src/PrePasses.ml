@@ -717,6 +717,214 @@ let eliminate_outer_jumps (_ : crate) (f : fun_decl) : fun_decl =
         { f with body = StructuredBody { body with body = body_body; locals } }
   | _ -> f
 
+(** Fuse the switches on the discriminant of a place with the earlier switches
+    on the same discriminant.
+
+    The drop elaboration of rustc tests the variant of an enum again when a
+    method takes it by value and moves a field out in some cases only:
+    {[
+      match self { Ok => { x = move (self as Ok).0; ... }, Err => { ... } }
+      if drop_flag { drop default }              // other drops, maybe
+      match self { Ok => { return }, _ => {} }   // the drop flag of [self]
+      drop self
+    ]}
+    (in [Result::ok], [Result::unwrap_or], [Option::zip], ...). The interpreter
+    joins the paths after the first switch: [self] is [Ok ⊥] on one and
+    [Err e] on the other, which join to [⊥], and the second switch reads that
+    discriminant. We rewrite the body with two rules.
+
+    - Distribution: sequential composition distributes over the branches,
+      [switch e {A; B}; M; S] is [switch e {A; M; S, B; M; S}]. We distribute
+      a switch [S] on the discriminant of [p] over an earlier switch which
+      tests that discriminant (itself, or in a branch, at any depth of
+      switches), when the statements in between do not write [p].
+    - Collapse: in the branch of a switch on the discriminant of [p], a switch
+      on the same discriminant takes the branch of the variants of the outer
+      branch, as long as nothing writes [p] (nor a place it is part of: moving
+      a field out of an enum does not change its discriminant). A branch which
+      stands for several variants (several values, or the fallback) must
+      select a single branch, else the inner switch is kept.
+
+    The duplicated statements get fresh identifiers in a later pass. A branch
+    may end with a jump: what we append is then unreachable, as [S] was on that
+    path. Aeneas ignores the unwinding paths of the drops and calls, and so do
+    we. *)
+let fuse_discriminant_switches (_ : crate) (f : fun_decl) : fun_decl =
+  let exception Found in
+  let rec is_part_of (q : place) (p : place) : bool =
+    q = p
+    ||
+    match p.kind with
+    | PlaceProjection (p', _) -> is_part_of q p'
+    | _ -> false
+  in
+  (* Does the statement write [p], a place [p] is part of, or borrow one
+     mutably? *)
+  let writes (p : place) (st : statement) : bool =
+    let check q = if is_part_of q p then raise Found in
+    let visitor =
+      object (self)
+        inherit [_] iter_statement as super
+
+        method! visit_statement env st =
+          match st.kind with
+          | Assign (q, rv) ->
+              check q;
+              self#visit_rvalue env rv
+          | SetDiscriminant (q, _) | DropEmptyBox (q, _) -> check q
+          | Drop (q, _, _, _) -> check q
+          | Call (call, q, _) ->
+              check q;
+              self#visit_call env call
+          | _ -> super#visit_statement env st
+
+        method! visit_Move _ q = check q
+
+        method! visit_RvRef env q kind op =
+          (match kind with
+          | BShared | BShallow -> ()
+          | _ -> check q);
+          super#visit_RvRef env q kind op
+
+        method! visit_RawPtr _ q _ _ = check q
+      end
+    in
+    try
+      visitor#visit_statement () st;
+      false
+    with Found -> true
+  in
+  (* The branch of [d] for the discriminant value [c] *)
+  let target (d : switch_data) (c : constant_expr) : BranchId.id option =
+    match List.assoc_opt c d.branches with
+    | Some b -> Some b
+    | None -> d.fallback
+  in
+  (* The branch of [d2] selected by the branch [i] of [d1] ([None]: no single
+     one; [Some None]: the branch [i] can not be taken). *)
+  let selection (d1 : switch_data) (d2 : switch_data) (i : BranchId.id) :
+      BranchId.id option option =
+    let single (l : BranchId.id option list) =
+      match List.sort_uniq compare l with
+      | [] -> Some None
+      | [ t ] -> Some t
+      | _ -> None
+    in
+    let values =
+      List.filter_map (fun (c, b) -> if b = i then Some c else None) d1.branches
+    in
+    let from_values = List.map (target d2) values in
+    if d1.fallback <> Some i then single from_values
+    else
+      (* The other variants: those listed by [d2] only, and [d2]'s fallback *)
+      let others =
+        List.filter_map
+          (fun (c, b) ->
+            if List.mem_assoc c d1.branches then None else Some (Some b))
+          d2.branches
+      in
+      single (from_values @ others @ [ d2.fallback ])
+  in
+  let switch_on (s : statement) : (place * switch_data * block list) option =
+    match s.kind with
+    | Switch (({ scrutinee = SwitchDiscriminant p; _ } as d), blocks) ->
+        Some (p, d, blocks)
+    | _ -> None
+  in
+  (* Does [s] test the discriminant of [p] (itself, or in a branch)? *)
+  let rec tests (p : place) (s : statement) : bool =
+    match s.kind with
+    | Switch (d, blocks) ->
+        d.scrutinee = SwitchDiscriminant p
+        || List.exists
+             (fun (b : block) -> List.exists (tests p) b.statements)
+             blocks
+    | _ -> false
+  in
+  (* Collapse the switches on [p] in the branch [i] of the switch [d] on [p] *)
+  let collapse_branch (p : place) (d : switch_data) (i : int) (b : block) :
+      block =
+    let rec go (sts : statement list) : statement list =
+      match sts with
+      | [] -> []
+      | s :: rest -> (
+          match switch_on s with
+          | Some (p', d', blocks') when p' = p -> (
+              match selection d d' (BranchId.of_int i) with
+              | Some (Some j) ->
+                  go ((List.nth blocks' (BranchId.to_int j)).statements @ rest)
+              | _ -> sts)
+          | _ -> if writes p s then sts else s :: go rest)
+    in
+    { b with statements = go b.statements }
+  in
+  let collapse (s : statement) : statement =
+    match switch_on s with
+    | Some (p, d, blocks) ->
+        let blocks = List.mapi (collapse_branch p d) blocks in
+        { s with kind = Switch (d, blocks) }
+    | None -> s
+  in
+  (* The statements [mid] up to a switch [s2] on the discriminant of a place
+     [s1] tests, which they do not write *)
+  let next_switch (s1 : statement) (sts : statement list) :
+      (statement list * statement * statement list) option =
+    let rec go acc sts =
+      match sts with
+      | [] -> None
+      | s :: rest -> (
+          match switch_on s with
+          | Some (p, _, _)
+            when tests p s1 && not (List.exists (writes p) acc) ->
+              Some (List.rev acc, s, rest)
+          | _ -> go (s :: acc) rest)
+    in
+    go [] sts
+  in
+  let rec fuse_list (sts : statement list) : statement list =
+    match sts with
+    | ({ kind = Switch (d, blocks); _ } as s1) :: rest -> (
+        match next_switch s1 rest with
+        | Some (mid, s2, rest') ->
+            let blocks =
+              List.map
+                (fun (b : block) ->
+                  { b with statements = b.statements @ mid @ [ s2 ] })
+                blocks
+            in
+            let s1 = collapse { s1 with kind = Switch (d, blocks) } in
+            let s1 =
+              match s1.kind with
+              | Switch (d, blocks) ->
+                  let blocks =
+                    List.map
+                      (fun (b : block) ->
+                        { b with statements = fuse_list b.statements })
+                      blocks
+                  in
+                  { s1 with kind = Switch (d, blocks) }
+              | _ -> s1
+            in
+            fuse_list (s1 :: rest')
+        | None -> s1 :: fuse_list rest)
+    | s :: rest -> s :: fuse_list rest
+    | [] -> []
+  in
+  let visitor =
+    object
+      inherit [_] map_statement as super
+
+      method! visit_block env b =
+        let b = super#visit_block env b in
+        { b with statements = fuse_list b.statements }
+    end
+  in
+  match f.body with
+  | StructuredBody body ->
+      let body_body = visitor#visit_block () body.body in
+      { f with body = StructuredBody { body with body = body_body } }
+  | _ -> f
+
 (** Check that loops:
     - do not contain early returns
     - do not continue/break to outer loops
@@ -3013,6 +3221,7 @@ let apply_passes (crate : crate) : crate =
       ("erase_body_regions", erase_body_regions);
       ("remove_unreachable", remove_unreachable);
       ("expand_three_way_compare", expand_three_way_compare);
+      ("fuse_discriminant_switches", fuse_discriminant_switches);
       ("eliminate_outer_jumps", eliminate_outer_jumps);
       ("update_loop", update_loops);
       ("remove_useless_joins", remove_useless_joins);

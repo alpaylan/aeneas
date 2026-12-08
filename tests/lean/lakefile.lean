@@ -55,6 +55,7 @@ package «tests» {}
 @[default_target] lean_lib FnItemArg
 @[default_target] lean_lib FnPtrGeneric
 @[default_target] lean_lib FromTo
+@[default_target] lean_lib FusedDiscriminantSwitches
 @[default_target] lean_lib GenericUnitOutput
 @[default_target] lean_lib GlobalStaticBorrows
 @[default_target] lean_lib Hashmap

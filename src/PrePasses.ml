@@ -390,6 +390,221 @@ let update_array_default (crate : crate) : crate =
 
 exception FoundStatement of statement
 
+(** Eliminate the jumps that leave more than the innermost loop.
+
+    The rest of the translation (in particular {!update_loops} and the loop
+    fixed points of the interpreter) supports [break 0] and [continue 0]. This
+    pass rewrites [break i] and [continue i] with [i >= 1] (Rust's
+    [break 'outer] and [continue 'outer]).
+
+    A [return] from a nested loop is not handled: the return value would have
+    to be carried out of the inner loop, and the join at the loop exit makes it
+    undefined on the paths that do not return.
+
+    For each loop that contains such jumps (outside of its own inner loops), we
+    introduce a fresh local [exit : u32], initialized to [0] before the loop.
+    Each distinct jump gets a code [c >= 1]; the jump becomes
+    [exit := c; break 0] and, right after the loop, a switch on [exit] performs
+    the jump from one level up:
+    {[
+      loop {                        loop {
+        ...                           ...
+        loop {                        exit := 0;
+          ... break 1 ...     ~~>     loop {
+          ... continue 1 ...            ... exit := 1; break 0 ...
+        }                               ... exit := 2; break 0 ...
+        ...                           }
+      }                               switch move exit {
+                                        1 => break 0, 2 => continue 0, _ => nop }
+                                      ...
+                                    }
+    ]}
+    The loops are processed from the innermost one: a [break i] becomes a
+    [break (i - 1)] after its loop, which is in turn eliminated if [i - 1 >= 1].
+    The functions without such jumps are not modified. *)
+let eliminate_outer_jumps (_ : crate) (f : fun_decl) : fun_decl =
+  match f.body with
+  | StructuredBody body ->
+      let new_locals = ref [] in
+      let _, gen =
+        LocalId.mk_stateful_generator_starting_at_id
+          (LocalId.of_int (List.length body.locals.locals))
+      in
+      let exit_ty = TScalar (TInteger (Unsigned U32)) in
+      let fresh_exit_local () : place =
+        let local =
+          {
+            index = gen ();
+            local_ty = exit_ty;
+            name = Some "exit";
+            span = f.item_meta.span;
+            is_mutable = true;
+            borrowck_constraints = [];
+            drop_flag_for = None;
+          }
+        in
+        new_locals := local :: !new_locals;
+        { kind = PlaceLocal local.index; ty = exit_ty }
+      in
+      let code_const (c : int) : constant_expr =
+        { kind = CInteger (UnsignedInteger (U32, Z.of_int c)); ty = exit_ty }
+      in
+      let mk_st span kind : statement =
+        { span; statement_id = StatementId.zero; kind; comments_before = [] }
+      in
+      let mk_block span statements : block =
+        { span; block_id = BlockId.zero; statements }
+      in
+      (* The jumps out of a loop that the rest of the translation does not
+         support. *)
+      let escapes (k : statement_kind) : bool =
+        match k with
+        | Break i | Continue i -> i >= 1
+        | _ -> false
+      in
+      (* Replace the escaping jumps of a loop body by [exit := c; break 0],
+         without entering its inner loops (they were processed before: their
+         escaping jumps are now dispatches which belong to this body).
+
+         A jump moves together with the [StorageDead]s right before it: they
+         end the scopes the jump leaves (for a [return], every local), and
+         must run on the jump's path only. Left inside the loop, they would
+         make those locals dead at the loop exit, where the path of the jump
+         joins the other paths out of the loop.
+
+         Returns the new body and the moved epilogues ([StorageDead]s, then
+         the jump) with their codes, in order. *)
+      let rewrite_body (exit : place) (body : block) :
+          block * (int * statement list) list =
+        let jumps = ref [] in
+        let same (e0 : statement list) (e1 : statement list) =
+          List.length e0 = List.length e1
+          && List.for_all2 (fun (s0 : statement) s1 -> s0.kind = s1.kind) e0 e1
+        in
+        let code_of (epilogue : statement list) : int =
+          match List.find_opt (fun (_, e) -> same e epilogue) !jumps with
+          | Some (c, _) -> c
+          | None ->
+              let c = List.length !jumps + 1 in
+              jumps := (c, epilogue) :: !jumps;
+              c
+        in
+        let is_storage_dead (st : statement) =
+          match st.kind with
+          | StorageDead _ -> true
+          | _ -> false
+        in
+        let visitor =
+          object (self)
+            inherit [_] map_statement_base
+            method! visit_Loop _ loop = Loop loop
+
+            method! visit_block env b =
+              (* [rev_out]: the statements produced so far, in reverse order *)
+              let update (rev_out : statement list) (st : statement) =
+                let st = self#visit_statement env st in
+                if escapes st.kind then
+                  let rec split dead = function
+                    | s :: rest when is_storage_dead s -> split (s :: dead) rest
+                    | rest -> (dead, rest)
+                  in
+                  let dead, rev_out = split [] rev_out in
+                  let c = code_of (dead @ [ st ]) in
+                  { st with kind = Break 0 }
+                  :: mk_st st.span
+                       (Assign (exit, Use (Constant (code_const c), NoRetag)))
+                  :: rev_out
+                else st :: rev_out
+              in
+              {
+                b with
+                statements = List.rev (List.fold_left update [] b.statements);
+              }
+          end
+        in
+        let body = visitor#visit_block () body in
+        (body, List.rev !jumps)
+      in
+      (* The jump which a dispatch performs, one level up. *)
+      let lift_jump (st : statement) : statement =
+        match st.kind with
+        | Break i -> { st with kind = Break (i - 1) }
+        | Continue i -> { st with kind = Continue (i - 1) }
+        | _ -> st
+      in
+      let lift_epilogue (epilogue : statement list) : statement list =
+        List.map lift_jump epilogue
+      in
+      (* A loop statement whose inner loops were processed. *)
+      let process_loop (st : statement) (body : block) :
+          statement list =
+        let has_escapes =
+          let visitor =
+            object
+              inherit [_] iter_statement as super
+              method! visit_Loop _ _ = ()
+
+              method! visit_statement env st =
+                if escapes st.kind then raise Found
+                else super#visit_statement env st
+            end
+          in
+          try
+            visitor#visit_block () body;
+            false
+          with Found -> true
+        in
+        if not has_escapes then [ { st with kind = Loop body } ]
+        else
+          let exit = fresh_exit_local () in
+          let body, jumps = rewrite_body exit body in
+          let span = st.span in
+          let init =
+            mk_st span (Assign (exit, Use (Constant (code_const 0), NoRetag)))
+          in
+          let branches =
+            List.map (fun (_, e) -> mk_block span (lift_epilogue e)) jumps
+            @ [ mk_block span [ mk_st span Nop ] ]
+          in
+          let dispatch : switch_data =
+            {
+              scrutinee = SwitchValue (Move exit);
+              branches =
+                List.mapi
+                  (fun i (c, _) -> (code_const c, BranchId.of_int i))
+                  jumps;
+              fallback = Some (BranchId.of_int (List.length jumps));
+            }
+          in
+          [
+            init;
+            { st with kind = Loop body };
+            mk_st span (Switch (dispatch, branches));
+          ]
+      in
+      let visitor =
+        object (self)
+          inherit [_] map_statement_base as super
+
+          (* The inner loops are processed first *)
+          method! visit_block env b =
+            let update (st : statement) : statement list =
+              match st.kind with
+              | Loop body -> process_loop st (self#visit_block env body)
+              | _ -> [ super#visit_statement env st ]
+            in
+            { b with statements = List.concat_map update b.statements }
+        end
+      in
+      let body_body = visitor#visit_block () body.body in
+      if !new_locals = [] then f
+      else
+        let locals =
+          { body.locals with locals = body.locals.locals @ List.rev !new_locals }
+        in
+        { f with body = StructuredBody { body with body = body_body; locals } }
+  | _ -> f
+
 (** Check that loops:
     - do not contain early returns
     - do not continue/break to outer loops
@@ -2384,6 +2599,7 @@ let apply_passes (crate : crate) : crate =
       ("fix_anon_const_initializers", fix_anon_const_initializers);
       ("erase_body_regions", erase_body_regions);
       ("remove_unreachable", remove_unreachable);
+      ("eliminate_outer_jumps", eliminate_outer_jumps);
       ("update_loop", update_loops);
       ("remove_useless_joins", remove_useless_joins);
       ( "remove_shallow_borrows_storage_live_dead",

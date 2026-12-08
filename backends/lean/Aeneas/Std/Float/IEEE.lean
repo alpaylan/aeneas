@@ -1,4 +1,5 @@
 module
+public import Aeneas.Std.Float.IEEE.Pow2
 public import Aeneas.Std.Float.IEEE.Format
 public import Aeneas.Std.Float.IEEE.Bits
 public import Aeneas.Std.Float.IEEE.Value

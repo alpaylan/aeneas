@@ -1,4 +1,5 @@
 module
+public import Aeneas.Std.Float.IEEE.Pow2
 @[expose] public section
 
 /-!

@@ -83,11 +83,15 @@ module FileLineMap = Collections.MakeMap (FileLineOrderedType)
 let error_list : (string * int * Meta.span option * string) list ref = ref []
 let unique_errors = ref FileLineMap.empty
 
+(** When [true], errors and warnings are neither saved nor printed (they still
+    raise when they would). See {!with_reports_muted}. *)
+let reports_muted = ref false
+
 (** Save an error and print it at the same time.
 
     We prefer printing errors gradually rather than reporting everyting at the
     very end. *)
-let push_error (file : string) (line : int) (span : Meta.span option)
+let push_error_unmuted (file : string) (line : int) (span : Meta.span option)
     (msg : string) =
   Mutex.protect error_mutex (fun _ ->
       error_list := (file, line, span, msg) :: !error_list;
@@ -100,6 +104,10 @@ let push_error (file : string) (line : int) (span : Meta.span option)
   if !Config.print_error_emitters then
     log#serror (format_error_message_with_file_line file line span msg)
   else log#serror (format_error_message span msg)
+
+let push_error (file : string) (line : int) (span : Meta.span option)
+    (msg : string) =
+  if not !reports_muted then push_error_unmuted file line span msg
 
 (** Register an error, and throw an exception if [throw] is true *)
 let save_error_opt_span (file : string) (line : int) (span : Meta.span option)
@@ -195,12 +203,19 @@ let internal_error (file : string) (line : int) (span : Meta.span) =
 let warn_opt_span (file : string) (line : int) (span : Meta.span option)
     (msg : string) =
   if !Config.warnings_as_errors then craise_opt_span file line span msg
-  else
+  else if not !reports_muted then
     let msg = format_error_message_with_file_line file line span msg in
     log#swarning (msg ^ "\n")
 
 let warn (file : string) (line : int) (span : Meta.span) (msg : string) =
   warn_opt_span file line (Some span) msg
+
+(** Run [f] without saving or printing the errors and warnings it reports: for
+    a computation which is run a second time, after a first run reported them. *)
+let with_reports_muted (f : unit -> 'a) : 'a =
+  let muted = !reports_muted in
+  reports_muted := true;
+  Fun.protect ~finally:(fun () -> reports_muted := muted) f
 
 let cassert_warn_opt_span (file : string) (line : int) (span : Meta.span option)
     (b : bool) (msg : string) =

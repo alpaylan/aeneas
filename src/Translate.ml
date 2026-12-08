@@ -1130,13 +1130,13 @@ let export_trait_impl (fmt : Format.formatter) (_config : gen_config)
 (** A generic utility to generate the extracted definitions: as we may want to
     split the definitions between different files (or not), we can control what
     is precisely extracted. *)
-let extract_definitions (fmt : Format.formatter) (config : gen_config)
-    (ctx : gen_ctx) : unit =
-  (* Export the definition groups to the file, in the proper order.
-     - [extract_decl]: extract the type declaration (if not filtered)
-     - [extract_extra_info]: extra the extra type information (e.g.,
-       the [Arguments] information in Coq).
-  *)
+(** Export one declaration group to [fmt].
+
+    - [extract_decl]: extract the type declaration (if not filtered)
+    - [extract_extra_info]: extra the extra type information (e.g., the
+      [Arguments] information in Coq). *)
+let extract_decl_group (fmt : Format.formatter) (config : gen_config)
+    (ctx : gen_ctx) (dg : declaration_group) : unit =
   let export_functions_group = export_functions_group fmt config ctx in
   let export_global = export_global fmt config ctx in
   let export_types_group = export_types_group fmt config ctx in
@@ -1287,12 +1287,30 @@ let extract_definitions (fmt : Format.formatter) (config : gen_config)
           "Mixed-recursive declaration groups are not supported"
   in
 
+  export_decl_group dg
+
+(** Export the declaration groups to [fmt], in the proper order.
+
+    A group whose extraction raises an error must leave nothing behind: its
+    partial output, and in particular the pretty-printing boxes it had opened,
+    would corrupt the layout of every group printed after it. So each group is
+    first extracted into a formatter which discards its output, and printed to
+    [fmt] only if that succeeded. The second run is the same computation: its
+    errors and warnings were reported by the first one, and are muted. *)
+let extract_definitions (fmt : Format.formatter) (config : gen_config)
+    (ctx : gen_ctx) : unit =
   List.iter
-    (fun g ->
-      try export_decl_group g
-      with CFailure _ ->
-        (* An exception was raised: ignore it *)
-        ())
+    (fun dg ->
+      let discard = Format.make_formatter (fun _ _ _ -> ()) (fun () -> ()) in
+      match extract_decl_group discard config ctx dg with
+      | () -> (
+          try
+            Errors.with_reports_muted (fun () ->
+                extract_decl_group fmt config ctx dg)
+          with CFailure _ -> ())
+      | exception CFailure _ ->
+          (* The error was reported: drop the group *)
+          ())
     (Option.get ctx.crate.declarations)
 
 type extract_file_info = {

@@ -1,11 +1,13 @@
 module
 public import Aeneas.Std.Float.Spec.Value
+public import Aeneas.Std.Float.Lemmas.Fields
 @[expose] public section
 
 /-!
 # Fields of a bit pattern, and the values of finite patterns
 
-- `ofFields s b f` has sign `s`, biased exponent `b` and fraction `f` when they fit their fields.
+- `ofFields s b f` has sign `s`, biased exponent `b` and fraction `f` when they fit their fields
+  (`Lemmas/Fields.lean`).
 - `toReal_ofFields`: its value is `±f · 2^qmin` (subnormal, `b = 0`) or
   `±(2^m + f) · 2^(qmin + b - 1)` (normal).
 - `finite_repr`: every finite value is `±k · 2^q'` with `k < 2^(m+1)` and
@@ -24,53 +26,6 @@ theorem expSpecial_eq (he : 1 ≤ e) : (expSpecial e : ℤ) = 2 * bias e + 1 := 
   have h : 2 ^ e = 2 * 2 ^ (e - 1) := by rw [← pow_succ']; congr 1; omega
   have hp : 1 ≤ 2 ^ (e - 1) := Nat.one_le_two_pow
   rw [h]; push_cast [Nat.sub_le_iff_le_add, hp, show 1 ≤ 2 * 2 ^ (e - 1) by omega]; ring
-
-/-- The bit pattern of `ofFields`, when the fields fit. -/
-theorem ofFields_toNat (s : Bool) {b f : Nat} (hb : b < 2 ^ e) (hf : f < 2 ^ m) :
-    (ofFields (e := e) (m := m) s b f).toNat = (if s then 2 ^ (e + m) else 0) + b * 2 ^ m + f := by
-  unfold ofFields ofBits toNat
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hb, Nat.mod_eq_of_lt hf]
-  apply Nat.mod_eq_of_lt
-  have hl : b * 2 ^ m + f < 2 ^ (e + m) := by
-    calc b * 2 ^ m + f < (b + 1) * 2 ^ m := by rw [add_mul, one_mul]; omega
-      _ ≤ 2 ^ e * 2 ^ m := Nat.mul_le_mul_right _ hb
-      _ = 2 ^ (e + m) := (pow_add _ _ _).symm
-  have h2 : 2 ^ (1 + e + m) = 2 * 2 ^ (e + m) := by
-    rw [show 1 + e + m = (e + m) + 1 by omega, pow_succ]; ring
-  rw [h2]; cases s <;> simp only [Bool.false_eq_true, reduceIte] <;> omega
-
-/-- The fraction and exponent fields, read off the pattern of `ofFields`. -/
-private theorem ofFields_toNat' (s : Bool) {b f : Nat} (hb : b < 2 ^ e) (hf : f < 2 ^ m) :
-    (ofFields (e := e) (m := m) s b f).toNat = f + ((if s then 2 ^ e else 0) + b) * 2 ^ m := by
-  rw [ofFields_toNat s hb hf]; cases s <;> simp only [Bool.false_eq_true, reduceIte] <;> ring
-
-theorem ofFields_frac (s : Bool) {b f : Nat} (hb : b < 2 ^ e) (hf : f < 2 ^ m) :
-    (ofFields (e := e) (m := m) s b f).frac = f := by
-  unfold frac; rw [ofFields_toNat' s hb hf, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hf]
-
-theorem ofFields_biasedExp (s : Bool) {b f : Nat} (hb : b < 2 ^ e) (hf : f < 2 ^ m) :
-    (ofFields (e := e) (m := m) s b f).biasedExp = b := by
-  unfold biasedExp
-  rw [ofFields_toNat' s hb hf, Nat.shiftRight_eq_div_pow,
-    Nat.add_mul_div_right _ _ (Nat.two_pow_pos m), Nat.div_eq_of_lt hf, zero_add]
-  cases s <;> simp [Nat.mod_eq_of_lt hb]
-
-theorem ofFields_sign (s : Bool) {b f : Nat} (hb : b < 2 ^ e) (hf : f < 2 ^ m) :
-    (ofFields (e := e) (m := m) s b f).sign = s := by
-  unfold sign
-  have hl : b * 2 ^ m + f < 2 ^ (e + m) := by
-    calc b * 2 ^ m + f < (b + 1) * 2 ^ m := by rw [add_mul, one_mul]; omega
-      _ ≤ 2 ^ e * 2 ^ m := Nat.mul_le_mul_right _ hb
-      _ = 2 ^ (e + m) := (pow_add _ _ _).symm
-  rw [ofFields_toNat s hb hf, Nat.shiftRight_eq_div_pow, add_assoc]
-  cases s
-  · simp [Nat.div_eq_of_lt hl]
-  · simp only [reduceIte]
-    rw [show 2 ^ (e + m) + (b * 2 ^ m + f) = (b * 2 ^ m + f) + 1 * 2 ^ (e + m) by ring,
-      Nat.add_mul_div_right _ _ (Nat.two_pow_pos _), Nat.div_eq_of_lt hl]; rfl
-
-theorem expSpecial_lt (e : Nat) : expSpecial e < 2 ^ e := by
-  unfold expSpecial; have := Nat.two_pow_pos e; omega
 
 /-- The value of a finite pattern, from its fields. -/
 theorem toReal_eq_fields {x : IEEEFloat e m} (hb : x.biasedExp < expSpecial e) :

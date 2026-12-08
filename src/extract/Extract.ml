@@ -995,8 +995,10 @@ and extract_function_call (span : Meta.span) (ctx : extraction_ctx)
       (match fun_id with
       | FromLlbc (TraitMethod (trait_ref, method_name), lp_id) ->
           let trait_decl_id = trait_ref.trait_decl_ref.trait_decl_id in
+          (* The trait declaration is missing if its translation failed *)
           let trait_decl =
-            TraitDeclId.Map.find trait_decl_id ctx.trans_trait_decls
+            [%silent_unwrap] span
+              (TraitDeclId.Map.find_opt trait_decl_id ctx.trans_trait_decls)
           in
 
           [%sanity_check] trait_decl.item_meta.span (lp_id = None);
@@ -1161,7 +1163,9 @@ and extract_field_projector (span : Meta.span) (ctx : extraction_ctx)
       let num_fields =
         match proj.adt_id with
         | TAdtId id -> (
-            let d = TypeDeclId.Map.find id ctx.trans_types in
+            let d =
+              [%silent_unwrap] span (TypeDeclId.Map.find_opt id ctx.trans_types)
+            in
             match d.kind with
             | Struct fields -> Some (List.length fields)
             | _ -> None)
@@ -3472,7 +3476,10 @@ let extract_trait_impl (ctx : extraction_ctx) (fmt : F.formatter)
   (* Print a comment to link the extracted type to its original rust definition *)
   begin
     let decl_id = impl.impl_trait.trait_decl_id in
-    let trait_decl = TraitDeclId.Map.find decl_id ctx.trans_trait_decls in
+    let trait_decl =
+      [%silent_unwrap] impl.item_meta.span
+        (TraitDeclId.Map.find_opt decl_id ctx.trans_trait_decls)
+    in
     let decl_ref = impl.llbc_impl_trait in
     let name = trait_decl.item_meta.name in
     let generics = (impl.llbc_generics, decl_ref.generics) in
@@ -3546,7 +3553,10 @@ let extract_trait_impl (ctx : extraction_ctx) (fmt : F.formatter)
      See the comment in {!extract_trait_decl}. *)
   let ctx =
     let decl_id = impl.impl_trait.trait_decl_id in
-    let trait_decl = TraitDeclId.Map.find decl_id ctx.trans_trait_decls in
+    let trait_decl =
+      [%silent_unwrap] impl.item_meta.span
+        (TraitDeclId.Map.find_opt decl_id ctx.trans_trait_decls)
+    in
     let field_names =
       List.map
         (fun (const_id, _, _) -> ctx_get_trait_const span decl_id const_id ctx)

@@ -538,11 +538,32 @@ let mk_symbolic_fun_call_inst (span : Meta.span) (ctx : eval_ctx)
     ]} *)
 let eval_function_call_symbolic_inst (span : Meta.span) (func : fn_ptr)
     (ctx : eval_ctx) : symbolic_fun_call_inst =
+  (* A function translated from its body is translated once, for all the
+     instantiations of its type parameters: its translation has no backward
+     function for a mutable borrow hidden in a type argument (the caller would
+     expect one). The builtin models have their own signatures. *)
+  let check_no_mut_borrow_in_type_args (name : name) =
+    let is_builtin =
+      ExtractBuiltin.NameMatcherMap.mem
+        (Charon.NameMatcher.ctx_from_crate ctx.crate)
+        name
+        (ExtractBuiltin.builtin_funs_map ())
+    in
+    if not is_builtin then
+      [%cassert] span
+        (not
+           (List.exists
+              (TypesUtils.ty_has_mut_borrows ctx.type_ctx.type_infos)
+              func.generics.types))
+        "Instantiating a type parameter of a function with a type which \
+         contains mutable borrows is not supported"
+  in
   match func.kind with
   | Fun fid ->
       let tr_self = UnknownTrait __FUNCTION__ in
       (* Lookup the declaration *)
       let def = ctx_lookup_fun_decl span ctx fid in
+      check_no_mut_borrow_in_type_args def.item_meta.name;
       let signature = bound_fun_sig_of_decl def in
       mk_symbolic_fun_call_inst span ctx ~call_kind:func.kind
         ~call_generics:func.generics ~call_span:def.item_meta.span
@@ -567,6 +588,7 @@ let eval_function_call_symbolic_inst (span : Meta.span) (func : fn_ptr)
           (Substitute.lookup_flat_method_sig ctx.crate trait_decl_ref.id
              method_id)
       in
+      check_no_mut_borrow_in_type_args meth.item_meta.name;
       let tr_self = trait_ref.kind in
       let inst_generics =
         concat_generic_args trait_decl_ref.generics func.generics

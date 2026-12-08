@@ -1,0 +1,5 @@
+[[92mInfo[39m ] Imported: tests/llbc/generic_mut_borrow_instantiation.llbc
+[[91mError[39m] Instantiating a type parameter of a function with a type which contains mutable borrows is not supported
+Source: 'tests/src/generic_mut_borrow_instantiation.rs', lines 24:4-24:21
+Compiler source: interp/InterpStatements.ml, line 553
+

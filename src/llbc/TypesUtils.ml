@@ -398,16 +398,21 @@ let ty_has_mut_borrow_for_region_in_pred (infos : TypesAnalysis.type_infos)
         begin
           match tref.builtin with
           | Some (TTuple | TBox | TStr) -> ()
-          | None ->
-              let info = TypeDeclId.TreeMap.find tref.id infos in
-              if info.borrows_info.contains_static_mut && pred RStatic then
-                raise Found;
-              RegionId.iteri
-                (fun adt_rid r ->
-                  if RegionId.Set.mem adt_rid info.mut_regions && pred r then
-                    raise Found
-                  else ())
-                tref.generics.regions
+          | None -> (
+              match TypeDeclId.TreeMap.find_opt tref.id infos with
+              | Some info ->
+                  if info.borrows_info.contains_static_mut && pred RStatic then
+                    raise Found;
+                  RegionId.iteri
+                    (fun adt_rid r ->
+                      if RegionId.Set.mem adt_rid info.mut_regions && pred r
+                      then raise Found
+                      else ())
+                    tref.generics.regions
+              | None ->
+                  (* The declaration is missing (Charon could not translate
+                     it): any of its regions may be a mutable borrow *)
+                  if List.exists pred tref.generics.regions then raise Found)
         end;
         super#visit_TAdt env tref
     end

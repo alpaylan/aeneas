@@ -632,6 +632,12 @@ and translate_function_call_aux (call : S.call) (e : S.expr) (ctx : bs_ctx) :
               (* We only support casts between pointers to literal types for now *)
               let get_ty (ty : T.ty) =
                 match ty with
+                | TRawPtr (TScalar (TFloat _), _) ->
+                    (* The Lean model of these casts ([RawPtr.cast_scalar])
+                       is over pointers to integers ([IsScalar]) *)
+                    [%craise] ctx.span
+                      "Raw ptr casts between pointers to floats are not \
+                       supported"
                 | TRawPtr (TScalar scalar_ty, rkind) ->
                     let mut =
                       match rkind with

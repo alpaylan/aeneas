@@ -126,6 +126,27 @@ theorem fields_ofFields (s : Bool) (x : IEEEFloat e m) :
   ⟨ofFields_sign s (biasedExp_lt x) (frac_lt x), ofFields_biasedExp s (biasedExp_lt x) (frac_lt x),
     ofFields_frac s (biasedExp_lt x) (frac_lt x)⟩
 
+/-! ## The fields of the constants -/
+
+private theorem zero_lt_two_pow (n : Nat) : 0 < 2 ^ n := Nat.two_pow_pos n
+
+@[simp] theorem sign_zero (s : Bool) : (zero (e := e) (m := m) s).sign = s :=
+  ofFields_sign s (zero_lt_two_pow e) (zero_lt_two_pow m)
+@[simp] theorem biasedExp_zero (s : Bool) : (zero (e := e) (m := m) s).biasedExp = 0 :=
+  ofFields_biasedExp s (zero_lt_two_pow e) (zero_lt_two_pow m)
+@[simp] theorem frac_zero (s : Bool) : (zero (e := e) (m := m) s).frac = 0 :=
+  ofFields_frac s (zero_lt_two_pow e) (zero_lt_two_pow m)
+@[simp] theorem isZero_zero (s : Bool) : (zero (e := e) (m := m) s).isZero = true := by
+  simp [isZero]
+@[simp] theorem sign_inf (s : Bool) : (inf (e := e) (m := m) s).sign = s :=
+  ofFields_sign s (expSpecial_lt e) (zero_lt_two_pow m)
+@[simp] theorem biasedExp_inf (s : Bool) : (inf (e := e) (m := m) s).biasedExp = expSpecial e :=
+  ofFields_biasedExp s (expSpecial_lt e) (zero_lt_two_pow m)
+@[simp] theorem frac_inf (s : Bool) : (inf (e := e) (m := m) s).frac = 0 :=
+  ofFields_frac s (expSpecial_lt e) (zero_lt_two_pow m)
+@[simp] theorem isNaN_inf (s : Bool) : (inf (e := e) (m := m) s).isNaN = false := by simp [isNaN]
+@[simp] theorem isInf_inf (s : Bool) : (inf (e := e) (m := m) s).isInf = true := by simp [isInf]
+
 /-! ## The sign operations change only the sign field -/
 
 @[simp] theorem sign_neg (x : IEEEFloat e m) : x.neg.sign = !x.sign := (fields_ofFields _ x).1

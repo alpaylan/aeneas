@@ -227,7 +227,7 @@ theorem contains_invPos {a : Ival} {x : ℝ} (ha : a.Contains x) (prec : ℕ) (h
   have pe := two_zpow_pos a.ex
   have hloR : (0 : ℝ) < a.lo := by exact_mod_cast hlo
   have hhi : 0 < a.hi := by
-    by_contra h; push_neg at h
+    by_contra h; rw [not_lt] at h
     have : (a.hi : ℝ) ≤ 0 := by exact_mod_cast h
     nlinarith
   have hhiR : (0 : ℝ) < a.hi := by exact_mod_cast hhi

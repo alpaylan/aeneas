@@ -127,13 +127,14 @@ let run_charon (env : runner_env) (case : Input.t) =
      let full_perm = 0o777 in
      Sys.mkdir env.llbc_dir full_perm);
   let llbc_name = Unix.realpath env.llbc_dir ^ "/" ^ case.name ^ ".llbc" in
+  let preset = if case.charon_preset then [ "--preset=aeneas" ] else [] in
   match case.kind with
   | SingleFile ->
       let args =
         [
-          env.charon_path; "rustc"; "--dest-file"; llbc_name; "--preset=aeneas";
+          env.charon_path; "rustc"; "--dest-file"; llbc_name;
         ]
-        @ case.charon_options
+        @ preset @ case.charon_options
         @ [
             "--";
             case.path;
@@ -162,7 +163,9 @@ let run_charon (env : runner_env) (case : Input.t) =
           [
             env.charon_path;
             "cargo";
-            "--preset=aeneas";
+          ]
+          @ preset
+          @ [
             "--rustc-arg=--allow=unused";
             "--dest-file";
             llbc_name;

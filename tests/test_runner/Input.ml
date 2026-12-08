@@ -18,6 +18,8 @@ type t = {
   path : string;
   kind : kind;
   charon_options : string list;
+  charon_preset : bool;
+      (** Whether Charon is called with [--preset=aeneas] (the default) *)
   per_backend : per_backend Backend.Map.t;
 }
 
@@ -41,6 +43,8 @@ let default_subdir (kind : kind) backend test_name : string option =
      - `subdir=...: set the subdirectory in which to store the outputs.
           Defaults to nothing for lean and to the test name for other backends;
      - `charon-args=...`: extra arguments to pass to charon;
+     - `charon-no-preset`: do not pass `--preset=aeneas` to charon (the test
+          then passes the options it needs with `charon-args`);
      - `aeneas-args=...`: extra arguments to pass to aeneas;
      - `[backend,..]...`: where each `backend` is the name of a backend supported by
           aeneas; this sets options for these backends only.
@@ -89,6 +93,9 @@ let apply_special_comment comment input =
     per_backend (fun x -> { x with action = KnownFailure })
   else if comment = "no-check-output" then
     per_backend (fun x -> { x with check_output = false })
+  else if comment = "charon-no-preset" then (
+    assert_no_backend "charon-no-preset";
+    { input with charon_preset = false })
   else if Option.is_some charon_args then (
     let args = Option.get charon_args in
     let args = String.split_on_char ' ' args in
@@ -122,7 +129,7 @@ let build (path : string) : t =
           check_output = true;
         })
   in
-  let input = { path; name; kind; charon_options = []; per_backend } in
+  let input = { path; name; kind; charon_options = []; charon_preset = true; per_backend } in
   (* For crates, we store the special comments in a separate file. *)
   let crate_config_file = Filename.concat path "aeneas-test-options" in
   match kind with

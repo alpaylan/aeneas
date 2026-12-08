@@ -781,6 +781,36 @@ let lift_fun (ctx : ctx) (fun_id : fun_id) : bool =
 (** A helper predicate *)
 let inline_fun (_ : fun_id) : bool = false
 
+let count_fvar_uses (fid : FVarId.id) (e : texpr) : int =
+  let count = ref 0 in
+  let visitor =
+    object
+      inherit [_] iter_expr
+      method! visit_fvar_id _ fid' = if fid = fid' then incr count
+    end
+  in
+  visitor#visit_texpr () e;
+  !count
+
+(** The float arithmetic operators: [+ - * / %], negation, and the casts from
+    and to floats. They are pure (so [inline_pure] would inline them), but
+    unlike a comparison or a constructor they are operations whose result is
+    usually shared: libm's polynomial evaluations bind [z = x * x] and use it
+    several times, and each use of a chain of such variables would otherwise get
+    a copy of the whole chain (exponential in its length). We inline them only
+    into a single use. *)
+let is_float_arith_unop (unop : unop) : bool =
+  match unop with
+  | FNeg _ -> true
+  | Cast (CastLit (src, tgt)) ->
+      PureUtils.literal_type_is_float src || PureUtils.literal_type_is_float tgt
+  | _ -> false
+
+let is_float_arith_binop (binop : binop) : bool =
+  match binop with
+  | FBinop _ -> true
+  | _ -> false
+
 type inline_env = { subst : texpr FVarId.Map.t; loop_back_funs : FVarId.Set.t }
 
 let empty_inline_env : inline_env =
@@ -875,8 +905,14 @@ let inline_useless_var_assignments_visitor ~(inline_named : bool)
                   match qualif.id with
                   | AdtCons _ -> true (* ADT constructor *)
                   | Proj _ -> true (* Projector *)
-                  | FunOrOp (Unop unop) -> inline_unop unop
-                  | FunOrOp (Binop binop) -> inline_binop binop
+                  | FunOrOp (Unop unop) ->
+                      inline_unop unop
+                      && ((not (is_float_arith_unop unop))
+                         || count_fvar_uses lv_var.id e <= 1)
+                  | FunOrOp (Binop binop) ->
+                      inline_binop binop
+                      && ((not (is_float_arith_binop binop))
+                         || count_fvar_uses lv_var.id e <= 1)
                   | FunOrOp (Fun fun_id) -> inline_fun fun_id
                   | _ -> false)
               | StructUpdate _ -> true (* ADT constructor *)
@@ -2501,17 +2537,6 @@ let recover_builtin_index_functions =
           in
           super#visit_texpr env e
       end)
-
-let count_fvar_uses (fid : FVarId.id) (e : texpr) : int =
-  let count = ref 0 in
-  let visitor =
-    object
-      inherit [_] iter_expr
-      method! visit_fvar_id _ fid' = if fid = fid' then incr count
-    end
-  in
-  visitor#visit_texpr () e;
-  !count
 
 (** This pass simplifies uses of array/slice index operations.
 

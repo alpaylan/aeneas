@@ -1,4 +1,4 @@
-(** Disabling builtin definitions: the [-no-builtin] option.
+(** Disabling builtin definitions: the [-no-builtin] and [-builtin] options.
 
     By default, Aeneas maps every item whose name matches an entry of its
     builtin tables (types, functions, globals, trait declarations and trait
@@ -6,7 +6,12 @@
     backend library, even when the crate contains the item's body. A
     [-no-builtin FILTER] option removes the entries that [FILTER] selects from
     every table, so the matching items are translated like any other item: from
-    their body if they have one, and as opaque definitions otherwise.
+    their body if they have one, and as opaque definitions otherwise. A
+    [-builtin FILTER] option puts back the entries that [FILTER] selects among
+    those removed by the filters before it: for each entry, the last filter
+    which selects it decides. For instance [-no-builtin core::* -builtin
+    core::mem::replace] translates [core] from its source except
+    [core::mem::replace].
 
     A filter is a name pattern ({!Charon.NameMatcher}), optionally followed by
     [::*]:
@@ -29,22 +34,27 @@ let log = Logging.builtin_log
 
 type filter = {
   text : string;  (** The filter as the user wrote it *)
+  disable : bool;  (** [true] for [-no-builtin], [false] for [-builtin] *)
   prefix : pattern;
   subtree : bool;  (** [true] if the filter ends with [::*] *)
 }
 
 let subtree_suffix = "::*"
 
-let parse_filter (text : string) : filter =
+let option_name (disable : bool) : string =
+  if disable then "-no-builtin" else "-builtin"
+
+let parse_filter ((text, disable) : string * bool) : filter =
   let s = String.trim text in
   let n = String.length s and k = String.length subtree_suffix in
   let subtree = n > k && String.sub s (n - k) k = subtree_suffix in
   let body = if subtree then String.sub s 0 (n - k) else s in
   let prefix =
     try parse_pattern body
-    with _ -> raise (Failure ("-no-builtin: invalid name pattern: " ^ text))
+    with _ ->
+      raise (Failure (option_name disable ^ ": invalid name pattern: " ^ text))
   in
-  { text; prefix; subtree }
+  { text; disable; prefix; subtree }
 
 (** Does an element of a filter select an element of a builtin pattern? *)
 let elem_selects (f : pattern_elem) (e : pattern_elem) : bool =
@@ -66,25 +76,23 @@ let filter_selects (f : filter) (pat : pattern) : bool =
     the command line has been read. *)
 let filters : unit -> filter list =
   ExtractBuiltinCore.mk_memoized (fun () ->
-      List.map parse_filter (List.rev !Config.no_builtin_filters))
+      List.map parse_filter (List.rev !Config.builtin_filters))
 
-(** The number of entries that each filter removed, to warn about filters which
-    select nothing (typically a typo). *)
-let hits : (string, int) Hashtbl.t = Hashtbl.create 8
+(** The filters which selected at least one entry, by option and text, to warn
+    about filters which select nothing (typically a typo). *)
+let hits : (string * bool, unit) Hashtbl.t = Hashtbl.create 8
 
+(** Is a builtin entry removed? The last filter which selects it decides; an
+    entry that no filter selects is kept. *)
 let is_disabled (pat : pattern) : bool =
-  match List.filter (fun f -> filter_selects f pat) (filters ()) with
+  let selecting = List.filter (fun f -> filter_selects f pat) (filters ()) in
+  List.iter (fun f -> Hashtbl.replace hits (f.text, f.disable) ()) selecting;
+  match List.rev selecting with
   | [] -> false
-  | fl ->
-      List.iter
-        (fun f ->
-          let n = Option.value ~default:0 (Hashtbl.find_opt hits f.text) in
-          Hashtbl.replace hits f.text (n + 1))
-        fl;
-      true
+  | last :: _ -> last.disable
 
-(** Remove the entries selected by the [-no-builtin] filters from a builtin
-    table. [kind] is used for logging. *)
+(** Remove the entries that the filters disable from a builtin table. [kind]
+    is used for logging. *)
 let filter_table (kind : string) (pattern_of : 'a -> pattern) (ls : 'a list) :
     'a list =
   if filters () = [] then ls
@@ -92,7 +100,7 @@ let filter_table (kind : string) (pattern_of : 'a -> pattern) (ls : 'a list) :
     let kept = List.filter (fun x -> not (is_disabled (pattern_of x))) ls in
     log#linfo
       (lazy
-        (Printf.sprintf "-no-builtin: removed %d of %d builtin %s"
+        (Printf.sprintf "builtin filters: removed %d of %d builtin %s"
            (List.length ls - List.length kept)
            (List.length ls) kind));
     kept
@@ -109,9 +117,9 @@ let check_filters () : (unit, string) result =
 let warn_unused_filters () : unit =
   List.iter
     (fun f ->
-      if not (Hashtbl.mem hits f.text) then
+      if not (Hashtbl.mem hits (f.text, f.disable)) then
         log#lwarning
           (lazy
-            ("-no-builtin " ^ f.text
+            (option_name f.disable ^ " " ^ f.text
            ^ ": this filter selects no builtin definition")))
     (filters ())

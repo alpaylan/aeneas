@@ -189,6 +189,11 @@ their bodies, or as external definitions if they have none.
   trait and its builtin implementations `core::clone::Clone<u32>`, ...), and `_` matches any
   path element.
 
+The option `-builtin FILTER` (same syntax, also repeatable) puts back the builtins that `FILTER`
+selects. For each builtin, the last of the `-no-builtin` and `-builtin` filters which selects
+it decides: `-no-builtin 'core::*' -builtin 'core::mem::replace'` translates `core` from its
+source except `core::mem::replace`, which still maps to the model `core.mem.replace`.
+
 Aeneas prints how many builtins each table lost, and warns about filters which select none.
 Select a trait together with its implementations (a `::*` filter on the trait's module does),
 otherwise the translated trait and the remaining models of its implementations disagree.

@@ -90,10 +90,12 @@ let print_error_emitters = ref false
     functions *)
 let print_unknown_externals = ref false
 
-(** The [-no-builtin] filters, in reverse order (see {!ExtractBuiltinFilter}).
-    The builtin definitions they select are not substituted: the items are
-    translated from their bodies, or as opaque definitions. *)
-let no_builtin_filters : string list ref = ref []
+(** The [-no-builtin] and [-builtin] filters, in reverse order (see
+    {!ExtractBuiltinFilter}), each with [true] for [-no-builtin]. For each
+    builtin definition, the last filter which selects it decides: after a
+    [-no-builtin] the item is not substituted (it is translated from its body,
+    or as an opaque definition), after a [-builtin] it is mapped to the model. *)
+let builtin_filters : (string * bool) list ref = ref []
 
 (** Accept a crate in which the standard containers keep their allocator
     parameter ([Vec<T, A>], [Box<T, A>], ...): a crate translated by Charon

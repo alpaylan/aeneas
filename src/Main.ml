@@ -156,12 +156,18 @@ let () =
         " Use nested projectors for tuples (e.g., (0, 1, 2).snd.fst instead of \
          (0, 1, 2).1)." );
       ( "-no-builtin",
-        Arg.String (fun f -> no_builtin_filters := f :: !no_builtin_filters),
+        Arg.String (fun f -> builtin_filters := (f, true) :: !builtin_filters),
         " Do not map the definitions which match a name pattern to the builtin \
          models of the backend library: translate them from their bodies, or \
          as opaque definitions if they have none. `PATTERN::*` selects every \
          builtin whose name starts with PATTERN (`core::*`: the whole crate \
          `core`). Can be repeated." );
+      ( "-builtin",
+        Arg.String (fun f -> builtin_filters := (f, false) :: !builtin_filters),
+        " Map the definitions which match a name pattern (same syntax as \
+         `-no-builtin`) to the builtin models, overriding the `-no-builtin` \
+         filters given before it: the last filter which selects a builtin \
+         decides. Can be repeated." );
       ( "-keep-allocator",
         Arg.Set keep_allocator,
         " Accept a crate translated by Charon with the options of the `aeneas` \

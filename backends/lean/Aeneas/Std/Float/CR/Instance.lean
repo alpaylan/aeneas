@@ -40,6 +40,7 @@ def lift2 (f : IEEEFloat ty.e ty.m → IEEEFloat ty.e ty.m → CR.Rounded (IEEEF
 def sin : FScalar ty → CR.Rounded (FScalar ty) := lift1 (CR.sin .rne)
 def cos : FScalar ty → CR.Rounded (FScalar ty) := lift1 (CR.cos .rne)
 def atan : FScalar ty → CR.Rounded (FScalar ty) := lift1 (CR.atan .rne)
+def tan : FScalar ty → CR.Rounded (FScalar ty) := lift1 (CR.tan .rne)
 def atan2 : FScalar ty → FScalar ty → CR.Rounded (FScalar ty) := lift2 (CR.atan2 .rne)
 
 /-- A function the reference does not implement. -/
@@ -62,7 +63,7 @@ def Libm.correctlyRounded : Libm where
   log10 x := (LibmCR.none1 x).getD .nan
   sin x := (LibmCR.sin x).getD .nan
   cos x := (LibmCR.cos x).getD .nan
-  tan x := (LibmCR.none1 x).getD .nan
+  tan x := (LibmCR.tan x).getD .nan
   asin x := (LibmCR.none1 x).getD .nan
   acos x := (LibmCR.none1 x).getD .nan
   atan x := (LibmCR.atan x).getD .nan

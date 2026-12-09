@@ -89,6 +89,7 @@ theorem all_faithful2 {f : Ref2 ty} {spec : Spec2 ty} (hs : Sound2 f spec) {x y 
 
 theorem sin_sound : Sound1 (ty := ty) CR.sin CR.sinSpec := fun _ _ _ h => CR.sin_spec h
 theorem cos_sound : Sound1 (ty := ty) CR.cos CR.cosSpec := fun _ _ _ h => CR.cos_spec h
+theorem tan_sound : Sound1 (ty := ty) CR.tan CR.tanSpec := fun _ _ _ h => CR.tan_spec h
 theorem atan_sound : Sound1 (ty := ty) CR.atan CR.atanSpec :=
   fun _ _ _ h => CR.atan_spec (oneDecodes ty) h
 theorem atan2_sound : Sound2 (ty := ty) CR.atan2 CR.atan2Spec := fun _ _ _ _ h => CR.atan2_spec h
@@ -104,6 +105,7 @@ variable [Libm]
 /-- The accuracy hypotheses: on format `ty`, the function is faithful. -/
 def FaithfulSin (ty : FScalarTy) : Prop := ∀ x : FScalar ty, FaithfulAt1 CR.sinSpec x (sin x)
 def FaithfulCos (ty : FScalarTy) : Prop := ∀ x : FScalar ty, FaithfulAt1 CR.cosSpec x (cos x)
+def FaithfulTan (ty : FScalarTy) : Prop := ∀ x : FScalar ty, FaithfulAt1 CR.tanSpec x (tan x)
 def FaithfulAtan (ty : FScalarTy) : Prop := ∀ x : FScalar ty, FaithfulAt1 CR.atanSpec x (atan x)
 def FaithfulAtan2 (ty : FScalarTy) : Prop :=
   ∀ y x : FScalar ty, FaithfulAt2 CR.atan2Spec y x (atan2 y x)
@@ -117,6 +119,10 @@ theorem robust_sin (hf : FaithfulSin ty) {x : FScalar ty} {p : FScalar ty → Bo
 theorem robust_cos (hf : FaithfulCos ty) {x : FScalar ty} {p : FScalar ty → Bool}
     (h : (faithful1 CR.cos x).all p = true) : p (cos x) = true :=
   all_faithful1 cos_sound (hf x) h
+
+theorem robust_tan (hf : FaithfulTan ty) {x : FScalar ty} {p : FScalar ty → Bool}
+    (h : (faithful1 CR.tan x).all p = true) : p (tan x) = true :=
+  all_faithful1 tan_sound (hf x) h
 
 theorem robust_atan (hf : FaithfulAtan ty) {x : FScalar ty} {p : FScalar ty → Bool}
     (h : (faithful1 CR.atan x).all p = true) : p (atan x) = true :=

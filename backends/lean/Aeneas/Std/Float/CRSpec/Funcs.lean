@@ -70,6 +70,20 @@ theorem cos_spec {mode : Mode} {x y : IEEEFloat e m} (h : CR.cos mode x = .ok y)
     rw [decode_num_toReal hd]
     exact roundEnclosure_eq (fun prec I hI => trigEnclose_spec .cos _ _ prec hI) h
 
+noncomputable def tanSpec (mode : Mode) (x : IEEEFloat e m) : IEEEFloat e m :=
+  match x.decode with
+  | .nan | .inf _ => qnan
+  | .zero s => zero s
+  | .num _ => roundReal mode (Real.tan x.toReal)
+
+theorem tan_spec {mode : Mode} {x y : IEEEFloat e m} (h : CR.tan mode x = .ok y) :
+    y = tanSpec mode x := by
+  unfold CR.tan at h; unfold tanSpec
+  cases hd : x.decode <;> simp only [hd, Rounded.ok.injEq] at h ⊢ <;> try exact h.symm
+  next l =>
+    rw [decode_num_toReal hd]
+    exact roundEnclosure_eq (fun prec I hI => tanEnclose_spec _ _ prec hI) h
+
 /-! ## atan2 and atan -/
 
 /-- `±c · π/4`, rounded in `mode`. -/
@@ -167,6 +181,10 @@ theorem cos_spec {x y : FScalar ty} (h : cos x = .ok y) :
     y = FScalar.ofCore (CR.cosSpec .rne x.toCore) :=
   lift1_spec (f := CR.cos .rne) (spec := CR.cosSpec .rne) (fun _ _ hx => CR.cos_spec hx) h
 
+theorem tan_spec {x y : FScalar ty} (h : tan x = .ok y) :
+    y = FScalar.ofCore (CR.tanSpec .rne x.toCore) :=
+  lift1_spec (f := CR.tan .rne) (spec := CR.tanSpec .rne) (fun _ _ hx => CR.tan_spec hx) h
+
 theorem atan2_spec {y x r : FScalar ty} (h : atan2 y x = .ok r) :
     r = FScalar.ofCore (CR.atan2Spec .rne y.toCore x.toCore) :=
   lift2_spec (f := CR.atan2 .rne) (spec := CR.atan2Spec .rne) (fun _ _ _ hx => CR.atan2_spec hx) h
@@ -212,6 +230,12 @@ theorem correctlyRounded_cos {x : FScalar ty} (h : Decided (LibmCR.cos x)) :
   obtain ⟨a, ha⟩ := ok_of_decided h
   show (LibmCR.cos x).getD .nan = _
   rw [ha]; exact LibmCR.cos_spec ha
+
+theorem correctlyRounded_tan {x : FScalar ty} (h : Decided (LibmCR.tan x)) :
+    Libm.tan (self := Libm.correctlyRounded) x = FScalar.ofCore (CR.tanSpec .rne x.toCore) := by
+  obtain ⟨a, ha⟩ := ok_of_decided h
+  show (LibmCR.tan x).getD .nan = _
+  rw [ha]; exact LibmCR.tan_spec ha
 
 theorem correctlyRounded_atan {x : FScalar ty} (h : Decided (LibmCR.atan x)) :
     Libm.atan (self := Libm.correctlyRounded) x = FScalar.ofCore (CR.atanSpec .rne x.toCore) := by

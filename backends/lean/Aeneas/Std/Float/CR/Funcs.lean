@@ -40,6 +40,13 @@ def cos (mode : Mode) (x : IEEEFloat e m) : Rounded (IEEEFloat e m) :=
   | .zero _ => .ok (ofInt .rne 1)
   | .num l => roundEnclosure mode (trigEnclose .cos (zOf l) l.ex)
 
+/-- `tan`: `tan ±0 = ±0`; `tan ±∞` and `tan NaN` are NaN. -/
+def tan (mode : Mode) (x : IEEEFloat e m) : Rounded (IEEEFloat e m) :=
+  match x.decode with
+  | .nan | .inf _ => .ok qnan
+  | .zero s => .ok (zero s)
+  | .num l => roundEnclosure mode (tanEnclose (zOf l) l.ex)
+
 /-- `±c · π/4`, rounded in `mode`. -/
 def piQuartersR (mode : Mode) (s : Bool) (c : Nat) : Rounded (IEEEFloat e m) :=
   roundEnclosure mode (piQuarters s c)

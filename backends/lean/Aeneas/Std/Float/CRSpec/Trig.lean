@@ -109,4 +109,13 @@ theorem trigEnclose_spec (f : Trig) (z E : ℤ) (prec : ℕ) {I : Ival}
       rw [hx]; exact quadrant_spec prec hR hr1 _
   · simp [hbad] at h
 
+theorem tanEnclose_spec (z E : ℤ) (prec : ℕ) {I : Ival} (h : tanEnclose z E prec = some I) :
+    I.Contains (Real.tan (z * 2 ^ E)) := by
+  unfold tanEnclose at h
+  split at h
+  · next s c hs hc =>
+    rw [Real.tan_eq_sin_div_cos]
+    exact contains_div (trigEnclose_spec .sin _ _ _ hs) (trigEnclose_spec .cos _ _ _ hc) prec h
+  · cases h
+
 end Aeneas.Std.IEEE.CR

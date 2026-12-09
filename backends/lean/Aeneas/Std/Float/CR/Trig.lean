@@ -62,4 +62,12 @@ def trigEnclose (f : Trig) (z : Int) (E : Int) (prec : Nat) : Option Ival :=
     else if q = 2 then (sinSmall prec R).neg
     else (cosSmall prec R).neg
 
+/-- An enclosure of `tan x = sin x / cos x` for `x = z · 2^E`: the quotient of the two
+enclosures (none when the enclosure of `cos x` contains zero; `cos x ≠ 0` for every float `x`,
+so a higher precision separates it). -/
+def tanEnclose (z : Int) (E : Int) (prec : Nat) : Option Ival :=
+  match trigEnclose .sin z E (prec + 4), trigEnclose .cos z E (prec + 4) with
+  | some s, some c => div prec s c
+  | _, _ => none
+
 end Aeneas.Std.IEEE.CR

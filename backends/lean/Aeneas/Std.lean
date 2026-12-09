@@ -2,6 +2,8 @@ module
 public import Aeneas.Std.Alloc
 public import Aeneas.Std.Array
 public import Aeneas.Std.Core
+public import Aeneas.Std.Float.CR
+public import Aeneas.Std.Float.CRSpec
 public import Aeneas.Std.Float.Glue
 public import Aeneas.Std.Float.Lemmas
 public import Aeneas.Std.Float.Specs

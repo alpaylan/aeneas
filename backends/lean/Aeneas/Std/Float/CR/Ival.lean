@@ -1,6 +1,5 @@
 module
 public import Aeneas.Std.Float.IEEE.Log2
-public import Aeneas.Std.Float.IEEE.Isqrt
 @[expose] public section
 
 /-!
@@ -15,7 +14,7 @@ relative, and tiny or huge values cost no more than values near 1.
 
 - `add`, `neg`, `sub`, `mul`, `sq` and `scale` are exact.
 - `trim prec` rounds outward to `prec`-bit endpoints. It is the only place precision is lost
-  besides `divNat`, `inv` and `sqrt`, which round outward too.
+  besides `divNat` and `inv`, which round outward too.
 - No operation needs `lo ≤ hi`: an interval with `lo > hi` contains nothing, and every
   enclosure statement (`CRSpec/Ival.lean`) is about the reals an interval contains.
 
@@ -76,9 +75,6 @@ def cdiv (z d : Int) : Int := -((-z) / d)
 
 /-- The binary logarithm of `|z|` (`0` for `z = 0`). -/
 def ilog2 (z : Int) : Nat := fastLog2 z.natAbs
-
-/-- `⌈√n⌉`. -/
-def isqrtCeil (n : Nat) : Nat := let r := isqrt n; if r * r = n then r else r + 1
 
 /-- The closed interval `[lo · 2^ex, hi · 2^ex]`. -/
 structure Ival where
@@ -154,13 +150,6 @@ def inv (prec : Nat) (a : Ival) : Option Ival :=
 /-- `{x / y | x ∈ a, y ∈ b}`, when `b` lies on one side of zero. -/
 def div (prec : Nat) (a b : Ival) : Option Ival :=
   (inv prec b).map fun ib => trim prec (mul a ib)
-
-/-- `{√x | x ∈ a}` for `a ≥ 0`, rounded outward to about `prec` bits. -/
-def sqrt (prec : Nat) (a : Ival) : Option Ival :=
-  if a.lo < 0 then none else
-  let k0 := 2 * prec + 2
-  let k := if (a.ex - k0) % 2 = 0 then k0 else k0 + 1
-  some (trim prec ⟨isqrt (shl a.lo k).toNat, isqrtCeil (shl a.hi k).toNat, (a.ex - k) / 2⟩)
 
 /-- The interval widened by `±r · 2^ex'` for `r ≥ 0`: the error bound of a series. -/
 def widen (a : Ival) (r : Int) (ex' : Int) : Ival := add a ⟨-r, r, ex'⟩

@@ -1801,112 +1801,228 @@ let refresh_statement_ids (_ : crate) (f : fun_decl) : fun_decl =
   in
   { f with body }
 
-(** We simplify statements of the shape:
-    {[
-      x := from_str<'_>(const ("Error"));
-      StorageDead ...;
-      panic(core::panicking::panic_fmt)
+(** Panics are failures; their messages are not computed.
 
-        ~>
+    A [panic!] (and every other way of panicking: [assert!], [unwrap],
+    precondition checks, ...) ends with a call to an entry point of the panic
+    runtime with a message, a [core::fmt::Arguments] which [format_args!] builds
+    just before the call. Aeneas models a panic as a failure ([fail panic]) that
+    does not look at the message. We make the translation follow that model, in
+    two steps.
 
-      panic(core::panicking::panic_fmt)
-    ]}
+    - Entry points. A call to a function of [core::panicking] or
+      [std::panicking] (or with the [begin_panic] or [panic_impl] lang item)
+      which returns [!] becomes a [Panic] statement. A [Panic] keeps the
+      function it calls, but not its arguments: the message is dropped. Charon
+      already does this for the [panic], [panic_fmt] and [begin_panic] lang
+      items and [assert_failed] (with [--reconstruct-panic-calls]); the other
+      entry points ([panic_nounwind_fmt], [panic_bounds_check], the
+      [panic_const] functions, ...) were plain calls, whose signatures mention
+      [core::fmt]. What follows the call in its block is unreachable and is
+      removed.
 
-    as well as:
-    {[
-      s := &promoted_const;
-      x := from_str<'_>(move s);
-      StorageDead ...;
-      panic(core::panicking::panic_fmt)
+    - Messages. The statements before a [Panic] in its block which only compute
+      values that nothing but the panic reads are removed, backwards from the
+      panic: the panic reads nothing, and a statement is removed if it writes a
+      local (or a field of one) that no later statement reads, and it can
+      neither fail nor diverge: an assignment of a [Use], a borrow, a raw
+      pointer, an aggregate, a discriminant read or a nullary operation, or a
+      call to a function of [core::fmt] (the constructors of the arguments of
+      [format_args!], which store references). So do the mentions
+      ([PlaceMention]) and the borrow-checking statements (MIR's fake reads) of
+      the locals which no later statement reads. The locals which nothing writes
+      any more are never initialized: their storage statements are removed from
+      the whole body, and their type becomes [()]. Any other statement stays,
+      with everything it reads: the operations which may fail (arithmetic), the
+      calls to other functions (they may diverge or panic first), the drops, and
+      the nested control flow.
 
-        ~>
-
-      panic(core::panicking::panic_fmt)
-    ]}
-
-    TODO: remove *)
-let simplify_panics (crate : crate) (f : fun_decl) : fun_decl =
-  let pats =
-    [
-      "core::fmt::{core::fmt::Arguments<'a>}::from_str";
-      "core::fmt::{core::fmt::Arguments<'a>}::from_str_nonconst";
-    ]
+    This makes [panic!] a primitive: it is declared as such in the trust lists
+    of the proofs, and tested by checking that rustc panics on exactly the
+    inputs where the translation fails. *)
+let panics_as_failures (crate : crate) (f : fun_decl) : fun_decl =
+  let rec in_module (path : string list) (n : name) : bool =
+    match (path, n) with
+    | [], _ -> true
+    | m :: path, PeIdent (m', _) :: n -> m = m' && in_module path n
+    | _ -> false
   in
-  let pats = List.map (fun p -> (NameMatcher.parse_pattern p, ())) pats in
-  (* TODO: we shouldn't need to use a names map *)
-  let names_map = NameMatcher.NameMatcherMap.of_list pats in
-  let match_ctx = Charon.NameMatcher.ctx_from_crate crate in
-  let is_from_str (d : fun_decl) =
-    let config = ExtractName.default_match_config in
-    NameMatcher.NameMatcherMap.mem match_ctx config d.item_meta.name names_map
+  let decl_of (fid : fun_decl_id) : fun_decl option =
+    FunDeclId.Map.find_opt fid crate.fun_decls
   in
-
+  let is_panic_entry_point (d : fun_decl) : bool =
+    d.signature.output = TNever
+    && (in_module [ "core"; "panicking" ] d.item_meta.name
+       || in_module [ "std"; "panicking" ] d.item_meta.name
+       ||
+       match d.item_meta.lang_item with
+       | Some (RustcLangItemBeginPanic | RustcLangItemPanicImpl) -> true
+       | _ -> false)
+  in
+  let callee (call : call) : fun_decl option =
+    match call.func with
+    | FnOpRegular { kind = Fun fid; _ } -> decl_of fid
+    | _ -> None
+  in
+  let calls_panic_entry_point (call : call) : bool =
+    match callee call with
+    | Some d -> is_panic_entry_point d
+    | None -> false
+  in
+  let calls_fmt (call : call) : bool =
+    match callee call with
+    | Some d -> in_module [ "core"; "fmt" ] d.item_meta.name
+    | None -> false
+  in
+  (* The local a place is part of, if writing the place writes that local only
+     (no dereference) *)
+  let rec root_local (p : place) : local_id option =
+    match p.kind with
+    | PlaceLocal l -> Some l
+    | PlaceProjection (p, (Field _ | PtrMetadata)) -> root_local p
+    | _ -> None
+  in
+  let mentioned (st : statement) : LocalId.Set.t =
+    let s = ref LocalId.Set.empty in
+    let visitor =
+      object
+        inherit [_] iter_statement
+        method! visit_local_id _ l = s := LocalId.Set.add l !s
+      end
+    in
+    visitor#visit_statement () st;
+    !s
+  in
+  let total_rvalue (rv : rvalue) : bool =
+    match rv with
+    | Use _ | RvRef _ | RawPtr _ | Aggregate _ | Discriminant _ | NullaryOp _ ->
+        true
+    | _ -> false
+  in
+  (* Remove the message statements before the panic: [before] is the reversed
+     list of the statements which precede it *)
+  (* The locals whose writes were removed, in the whole body *)
+  let removed = ref LocalId.Set.empty in
+  let drop_message (before : statement list) : statement list =
+    let live = ref LocalId.Set.empty in
+    let dead_write (p : place) : local_id option =
+      match root_local p with
+      | Some l when not (LocalId.Set.mem l !live) -> Some l
+      | _ -> None
+    in
+    let keep (st : statement) =
+      live := LocalId.Set.union (mentioned st) !live;
+      true
+    in
+    let remove (l : local_id) =
+      removed := LocalId.Set.add l !removed;
+      false
+    in
+    List.filter
+      (fun (st : statement) ->
+        match st.kind with
+        | Assign (p, rv) when total_rvalue rv -> (
+            match dead_write p with
+            | Some l -> remove l
+            | None -> keep st)
+        | Call (call, p, _) when calls_fmt call -> (
+            match dead_write p with
+            | Some l -> remove l
+            | None -> keep st)
+        | PlaceMention p -> Option.is_none (dead_write p) && keep st
+        | Borrowck _ ->
+            (* Fake reads and the like: they only matter to the borrow checker
+               and do not make a local live *)
+            not (LocalId.Set.is_empty (LocalId.Set.inter (mentioned st) !live))
+        | StorageLive _ | StorageDead _ -> true
+        | _ -> keep st)
+      before
+  in
+  let rec update (before : statement list) (stl : statement list) :
+      statement list =
+    match stl with
+    | [] -> List.rev before
+    | ({ kind = Call (call, _, on_unwind); _ } as st) :: _
+      when calls_panic_entry_point call ->
+        List.rev_append (drop_message before)
+          [ { st with kind = Panic ({ call with args = [] }, on_unwind) } ]
+    | ({ kind = Panic (call, on_unwind); _ } as st) :: _ ->
+        List.rev_append (drop_message before)
+          [ { st with kind = Panic ({ call with args = [] }, on_unwind) } ]
+    | st :: stl -> update (st :: before) stl
+  in
   let visitor =
-    object (self)
-      inherit [_] map_statement
+    object
+      inherit [_] map_statement_base as super
 
-      method! visit_block env (block : block) =
-        let is_from_str_call (st : statement) : bool =
-          match st.kind with
-          | Call ({ func = FnOpRegular { kind = Fun fid; _ }; _ }, _, _) -> (
-              match FunDeclId.Map.find_opt fid crate.fun_decls with
-              | Some decl -> is_from_str decl
-              | None -> false)
-          | _ -> false
-        in
-
-        let rec skip_storage_dead (stl : statement list) : statement list =
-          match stl with
-          | st :: stl -> (
-              match st.kind with
-              | StorageDead _ -> skip_storage_dead stl
-              | _ -> st :: stl)
-          | [] -> []
-        in
-
-        let is_str_global_ref (st : statement) : bool =
-          match st.kind with
-          | Assign
-              ( _,
-                RvRef
-                  ( {
-                      kind = PlaceGlobal _;
-                      ty = TAdt { builtin = Some TStr; _ };
-                    },
-                    _,
-                    _ ) ) -> true
-          | _ -> false
-        in
-
-        let rec update (stl : statement list) : statement list =
-          match stl with
-          | [] -> []
-          | st_str :: st0 :: stl
-            when is_str_global_ref st_str && is_from_str_call st0 -> (
-              match skip_storage_dead stl with
-              | ({ kind = Panic _; _ } as st1) :: stl1 ->
-                  self#visit_statement env st1 :: update stl1
-              | _ -> self#visit_statement env st_str :: update (st0 :: stl))
-          | st0 :: stl when is_from_str_call st0 -> (
-              match skip_storage_dead stl with
-              | st1 :: stl1 -> (
-                  match st1.kind with
-                  | Panic _ -> self#visit_statement env st1 :: update stl1
-                  | _ -> self#visit_statement env st0 :: update stl)
-              | [] -> self#visit_statement env st0 :: update stl)
-          | st0 :: stl -> self#visit_statement env st0 :: update stl
-        in
-        { block with statements = update block.statements }
+      method! visit_block env b =
+        let b = super#visit_block env b in
+        { b with statements = update [] b.statements }
     end
   in
+  (* The locals written somewhere in a body *)
+  let written (b : block) : LocalId.Set.t =
+    let s = ref LocalId.Set.empty in
+    let add (p : place) =
+      Option.iter (fun l -> s := LocalId.Set.add l !s) (root_local p)
+    in
+    let visitor =
+      object
+        inherit [_] iter_statement as super
 
-  let body =
-    match f.body with
-    | StructuredBody body ->
-        StructuredBody { body with body = visitor#visit_block () body.body }
-    | other -> other
+        method! visit_statement env st =
+          (match st.kind with
+          | Assign (p, _) | Call (_, p, _) | SetDiscriminant (p, _) -> add p
+          | _ -> ());
+          super#visit_statement env st
+      end
+    in
+    visitor#visit_block () b;
+    !s
   in
-  { f with body }
+  (* The locals of the messages: nothing writes them any more (on the other
+     paths neither), so they are never initialized. Their storage statements
+     (the drops on a [return], for instance) are removed and their type becomes
+     [()]: their type ([core::fmt::Arguments], ...) is not used any more. *)
+  let erase_unwritten (body : expr_body) : expr_body =
+    let unwritten = LocalId.Set.diff !removed (written body.body) in
+    let visitor =
+      object
+        inherit [_] map_statement_base as super
+
+        method! visit_block env b =
+          let b = super#visit_block env b in
+          let statements =
+            List.filter
+              (fun (st : statement) ->
+                match st.kind with
+                | StorageLive l | StorageDead l ->
+                    not (LocalId.Set.mem l unwritten)
+                | _ -> true)
+              b.statements
+          in
+          { b with statements }
+      end
+    in
+    let locals =
+      List.map
+        (fun (v : local) ->
+          if LocalId.Set.mem v.index unwritten then
+            { v with local_ty = mk_unit_ty }
+          else v)
+        body.locals.locals
+    in
+    {
+      body with
+      body = visitor#visit_block () body.body;
+      locals = { body.locals with locals };
+    }
+  in
+  match f.body with
+  | StructuredBody body ->
+      let body = { body with body = visitor#visit_block () body.body } in
+      { f with body = StructuredBody (erase_unwritten body) }
+  | _ -> f
 
 (** This micro-pass introduces intermediate assignments to access the global
     values in order to simplify the semantics.
@@ -3220,6 +3336,7 @@ let apply_passes (crate : crate) : crate =
       ("fix_anon_const_initializers", fix_anon_const_initializers);
       ("erase_body_regions", erase_body_regions);
       ("remove_unreachable", remove_unreachable);
+      ("panics_as_failures", panics_as_failures);
       ("expand_three_way_compare", expand_three_way_compare);
       ("fuse_discriminant_switches", fuse_discriminant_switches);
       ("eliminate_outer_jumps", eliminate_outer_jumps);
@@ -3227,7 +3344,6 @@ let apply_passes (crate : crate) : crate =
       ("remove_useless_joins", remove_useless_joins);
       ( "remove_shallow_borrows_storage_live_dead",
         remove_shallow_borrows_storage_live_dead );
-      ("simplify_panics", simplify_panics);
       ("decompose_global_accesses", decompose_global_accesses);
       ("refresh_statement_ids", refresh_statement_ids);
     ]

@@ -139,16 +139,16 @@ theorem ziv_spec {p : ℕ} {enclose : ℕ → Option Ival} {v : ℝ} (henc : Enc
         exact locate_spec hl (henc prec I hI)
 
 /-- **A value produced from enclosures of `v` is the correctly rounded value of `v`.** -/
-theorem roundEnclosure_eq {e m : ℕ} {enclose : ℕ → Option Ival} {v : ℝ}
+theorem roundEnclosure_eq {e m : ℕ} {mode : Mode} {enclose : ℕ → Option Ival} {v : ℝ}
     (henc : Encloses enclose v) {y : IEEEFloat e m}
-    (h : roundEnclosure (e := e) (m := m) enclose = .ok y) :
-    y = IEEEFloat.roundReal .rne v := by
+    (h : roundEnclosure (e := e) (m := m) mode enclose = .ok y) :
+    y = IEEEFloat.roundReal mode v := by
   unfold roundEnclosure at h
   split at h
   · next l hl =>
     cases h
     obtain ⟨hd, hg⟩ := ziv_spec henc _ _ l hl
-    exact IEEEFloat.roundLocated_eq .rne hd hg
+    exact IEEEFloat.roundLocated_eq mode hd hg
   · cases h
 
 end Aeneas.Std.IEEE.CR

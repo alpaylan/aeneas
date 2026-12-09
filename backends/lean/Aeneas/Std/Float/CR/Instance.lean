@@ -37,10 +37,10 @@ def lift2 (f : IEEEFloat ty.e ty.m → IEEEFloat ty.e ty.m → CR.Rounded (IEEEF
     (x y : FScalar ty) : CR.Rounded (FScalar ty) :=
   (f x.toCore y.toCore).map FScalar.ofCore
 
-def sin : FScalar ty → CR.Rounded (FScalar ty) := lift1 CR.sin
-def cos : FScalar ty → CR.Rounded (FScalar ty) := lift1 CR.cos
-def atan : FScalar ty → CR.Rounded (FScalar ty) := lift1 CR.atan
-def atan2 : FScalar ty → FScalar ty → CR.Rounded (FScalar ty) := lift2 CR.atan2
+def sin : FScalar ty → CR.Rounded (FScalar ty) := lift1 (CR.sin .rne)
+def cos : FScalar ty → CR.Rounded (FScalar ty) := lift1 (CR.cos .rne)
+def atan : FScalar ty → CR.Rounded (FScalar ty) := lift1 (CR.atan .rne)
+def atan2 : FScalar ty → FScalar ty → CR.Rounded (FScalar ty) := lift2 (CR.atan2 .rne)
 
 /-- A function the reference does not implement. -/
 def none1 (_ : FScalar ty) : CR.Rounded (FScalar ty) := .unimplemented

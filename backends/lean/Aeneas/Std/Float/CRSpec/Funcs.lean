@@ -11,11 +11,11 @@ public import Aeneas.Std.Float.Spec.Exact
 
 For each function `f` of `CR/Funcs.lean`, `fSpec` is its specification over the reals, case by
 case as IEEE 754 / C99 Annex F state it: the special operands give their special results, and
-otherwise the result is `roundReal .rne` of the real function's value, the correctly rounded
-value (`Spec/Correct.lean`: `roundReal_nearest`, `roundReal_nearest_inf`, `roundReal_rne_tie`).
+otherwise the result is `roundReal mode` of the real function's value; for `.rne` that is the
+correctly rounded value (`Spec/Correct.lean`: `roundReal_nearest`, `roundReal_nearest_inf`, `roundReal_rne_tie`).
 
-**`f_spec : f x = .ok y → y = fSpec x`.** A produced value is correct; `exhausted` makes no
-claim (and the campaigns measure that it does not happen). For Rust values and for the instance:
+**`f_spec : f mode x = .ok y → y = fSpec mode x`.** A produced value is correct; `exhausted`
+makes no claim (and the campaigns measure that it does not happen). For Rust values and for the instance:
 `LibmCR.f_spec` and `correctlyRounded_f`.
 -/
 
@@ -42,26 +42,28 @@ theorem zOf_ne_zero {l : Located} (h : 0 < l.mant) : zOf l ≠ 0 := by
 
 /-! ## sin and cos -/
 
-noncomputable def sinSpec (x : IEEEFloat e m) : IEEEFloat e m :=
+noncomputable def sinSpec (mode : Mode) (x : IEEEFloat e m) : IEEEFloat e m :=
   match x.decode with
   | .nan | .inf _ => qnan
   | .zero s => zero s
-  | .num _ => roundReal .rne (Real.sin x.toReal)
+  | .num _ => roundReal mode (Real.sin x.toReal)
 
-noncomputable def cosSpec (x : IEEEFloat e m) : IEEEFloat e m :=
+noncomputable def cosSpec (mode : Mode) (x : IEEEFloat e m) : IEEEFloat e m :=
   match x.decode with
   | .nan | .inf _ => qnan
   | .zero _ => ofInt .rne 1
-  | .num _ => roundReal .rne (Real.cos x.toReal)
+  | .num _ => roundReal mode (Real.cos x.toReal)
 
-theorem sin_spec {x y : IEEEFloat e m} (h : CR.sin x = .ok y) : y = sinSpec x := by
+theorem sin_spec {mode : Mode} {x y : IEEEFloat e m} (h : CR.sin mode x = .ok y) :
+    y = sinSpec mode x := by
   unfold CR.sin at h; unfold sinSpec
   cases hd : x.decode <;> simp only [hd, Rounded.ok.injEq] at h ⊢ <;> try exact h.symm
   next l =>
     rw [decode_num_toReal hd]
     exact roundEnclosure_eq (fun prec I hI => trigEnclose_spec .sin _ _ prec hI) h
 
-theorem cos_spec {x y : IEEEFloat e m} (h : CR.cos x = .ok y) : y = cosSpec x := by
+theorem cos_spec {mode : Mode} {x y : IEEEFloat e m} (h : CR.cos mode x = .ok y) :
+    y = cosSpec mode x := by
   unfold CR.cos at h; unfold cosSpec
   cases hd : x.decode <;> simp only [hd, Rounded.ok.injEq] at h ⊢ <;> try exact h.symm
   next l =>
@@ -70,27 +72,28 @@ theorem cos_spec {x y : IEEEFloat e m} (h : CR.cos x = .ok y) : y = cosSpec x :=
 
 /-! ## atan2 and atan -/
 
-/-- `±c · π/4`, correctly rounded. -/
-noncomputable def piQ (s : Bool) (c : ℕ) : IEEEFloat e m :=
-  roundReal .rne ((if s then -1 else 1) * (c * π / 4))
+/-- `±c · π/4`, rounded in `mode`. -/
+noncomputable def piQ (mode : Mode) (s : Bool) (c : ℕ) : IEEEFloat e m :=
+  roundReal mode ((if s then -1 else 1) * (c * π / 4))
 
-theorem piQuartersR_eq {s : Bool} {c : ℕ} {r : IEEEFloat e m} (h : piQuartersR s c = .ok r) :
-    r = piQ s c :=
+theorem piQuartersR_eq {mode : Mode} {s : Bool} {c : ℕ} {r : IEEEFloat e m}
+    (h : piQuartersR mode s c = .ok r) : r = piQ mode s c :=
   roundEnclosure_eq (fun prec _ hI => piQuarters_spec s c prec hI) h
 
 /-- `atan2` as C99 F.9.1.4 specifies it, with `atan2R` on finite nonzero arguments. -/
-noncomputable def atan2Spec (y x : IEEEFloat e m) : IEEEFloat e m :=
+noncomputable def atan2Spec (mode : Mode) (y x : IEEEFloat e m) : IEEEFloat e m :=
   match y.decode, x.decode with
   | .nan, _ | _, .nan => qnan
-  | .zero sy, .zero sx | .zero sy, .inf sx => if sx then piQ sy 4 else zero sy
-  | .zero sy, .num lx => if lx.sign then piQ sy 4 else zero sy
-  | .inf sy, .inf sx => piQ sy (if sx then 3 else 1)
-  | .inf sy, _ => piQ sy 2
-  | .num ly, .inf sx => if sx then piQ ly.sign 4 else zero ly.sign
-  | .num ly, .zero _ => piQ ly.sign 2
-  | .num _, .num _ => roundReal .rne (atan2R y.toReal x.toReal)
+  | .zero sy, .zero sx | .zero sy, .inf sx => if sx then piQ mode sy 4 else zero sy
+  | .zero sy, .num lx => if lx.sign then piQ mode sy 4 else zero sy
+  | .inf sy, .inf sx => piQ mode sy (if sx then 3 else 1)
+  | .inf sy, _ => piQ mode sy 2
+  | .num ly, .inf sx => if sx then piQ mode ly.sign 4 else zero ly.sign
+  | .num ly, .zero _ => piQ mode ly.sign 2
+  | .num _, .num _ => roundReal mode (atan2R y.toReal x.toReal)
 
-theorem atan2_spec {y x r : IEEEFloat e m} (h : CR.atan2 y x = .ok r) : r = atan2Spec y x := by
+theorem atan2_spec {mode : Mode} {y x r : IEEEFloat e m} (h : CR.atan2 mode y x = .ok r) :
+    r = atan2Spec mode y x := by
   unfold CR.atan2 at h; unfold atan2Spec
   cases hy : y.decode <;> cases hx : x.decode <;> simp only [hy, hx] at h ⊢ <;>
     (try split_ifs at h ⊢) <;>
@@ -105,12 +108,12 @@ theorem atan2_spec {y x r : IEEEFloat e m} (h : CR.atan2 y x = .ok r) : r = atan
       (zOf_ne_zero (decode_num_mant hy)) (zOf_ne_zero (decode_num_mant hx)) prec hI) h
 
 /-- `atan` (C99 F.9.1.3): `atan ±0 = ±0`, `atan ±∞ = ±π/2`. -/
-noncomputable def atanSpec (x : IEEEFloat e m) : IEEEFloat e m :=
+noncomputable def atanSpec (mode : Mode) (x : IEEEFloat e m) : IEEEFloat e m :=
   match x.decode with
   | .nan => qnan
   | .zero s => zero s
-  | .inf s => piQ s 2
-  | .num _ => roundReal .rne (arctan x.toReal)
+  | .inf s => piQ mode s 2
+  | .num _ => roundReal mode (arctan x.toReal)
 
 /-- How `1.0` decodes in a format: `2^m · 2^-m`. True for every Rust format (`one_decode_*`). -/
 def OneDecodes (e m : ℕ) : Prop :=
@@ -121,8 +124,8 @@ theorem one_decode_f32 : OneDecodes 8 23 := by unfold OneDecodes; decide +kernel
 theorem one_decode_f64 : OneDecodes 11 52 := by unfold OneDecodes; decide +kernel
 theorem one_decode_f128 : OneDecodes 15 112 := by unfold OneDecodes; decide +kernel
 
-theorem atan_spec (hone : OneDecodes e m) {x y : IEEEFloat e m} (h : CR.atan x = .ok y) :
-    y = atanSpec x := by
+theorem atan_spec (hone : OneDecodes e m) {mode : Mode} {x y : IEEEFloat e m}
+    (h : CR.atan mode x = .ok y) : y = atanSpec mode x := by
   have h2 := atan2_spec h
   have hone_real : (ofInt .rne 1 : IEEEFloat e m).toReal = 1 := by
     rw [decode_num_toReal hone]; simp [zOf, Ext.signed]
@@ -156,15 +159,17 @@ theorem lift2_spec {f : IEEEFloat ty.e ty.m → IEEEFloat ty.e ty.m → CR.Round
   cases hc : f x.toCore y.toCore <;> simp only [hc, CR.Rounded.map, reduceCtorEq, CR.Rounded.ok.injEq] at h
   next r' => rw [← h, hf _ _ _ hc]
 
-theorem sin_spec {x y : FScalar ty} (h : sin x = .ok y) : y = FScalar.ofCore (CR.sinSpec x.toCore) :=
-  lift1_spec (f := CR.sin) (spec := CR.sinSpec) (fun _ _ hx => CR.sin_spec hx) h
+theorem sin_spec {x y : FScalar ty} (h : sin x = .ok y) :
+    y = FScalar.ofCore (CR.sinSpec .rne x.toCore) :=
+  lift1_spec (f := CR.sin .rne) (spec := CR.sinSpec .rne) (fun _ _ hx => CR.sin_spec hx) h
 
-theorem cos_spec {x y : FScalar ty} (h : cos x = .ok y) : y = FScalar.ofCore (CR.cosSpec x.toCore) :=
-  lift1_spec (f := CR.cos) (spec := CR.cosSpec) (fun _ _ hx => CR.cos_spec hx) h
+theorem cos_spec {x y : FScalar ty} (h : cos x = .ok y) :
+    y = FScalar.ofCore (CR.cosSpec .rne x.toCore) :=
+  lift1_spec (f := CR.cos .rne) (spec := CR.cosSpec .rne) (fun _ _ hx => CR.cos_spec hx) h
 
 theorem atan2_spec {y x r : FScalar ty} (h : atan2 y x = .ok r) :
-    r = FScalar.ofCore (CR.atan2Spec y.toCore x.toCore) :=
-  lift2_spec (f := CR.atan2) (spec := CR.atan2Spec) (fun _ _ _ hx => CR.atan2_spec hx) h
+    r = FScalar.ofCore (CR.atan2Spec .rne y.toCore x.toCore) :=
+  lift2_spec (f := CR.atan2 .rne) (spec := CR.atan2Spec .rne) (fun _ _ _ hx => CR.atan2_spec hx) h
 
 /-- `1.0` decodes as expected in every Rust format. -/
 theorem oneDecodes (ty : FScalarTy) : CR.OneDecodes ty.e ty.m := by
@@ -174,8 +179,10 @@ theorem oneDecodes (ty : FScalarTy) : CR.OneDecodes ty.e ty.m := by
   · exact CR.one_decode_f64
   · exact CR.one_decode_f128
 
-theorem atan_spec {x y : FScalar ty} (h : atan x = .ok y) : y = FScalar.ofCore (CR.atanSpec x.toCore) :=
-  lift1_spec (f := CR.atan) (spec := CR.atanSpec) (fun _ _ hx => CR.atan_spec (oneDecodes ty) hx) h
+theorem atan_spec {x y : FScalar ty} (h : atan x = .ok y) :
+    y = FScalar.ofCore (CR.atanSpec .rne x.toCore) :=
+  lift1_spec (f := CR.atan .rne) (spec := CR.atanSpec .rne) 
+    (fun _ _ hx => CR.atan_spec (oneDecodes ty) hx) h
 
 /-- The reference *decided* the call: its outcome is a value. Closed instances are decided by
 the kernel (`decide +kernel`, or `float_eval`). -/
@@ -195,26 +202,26 @@ variable {ty : FScalarTy}
 /-! `Libm.correctlyRounded` is correctly rounded wherever the reference decided the call. -/
 
 theorem correctlyRounded_sin {x : FScalar ty} (h : Decided (LibmCR.sin x)) :
-    Libm.sin (self := Libm.correctlyRounded) x = FScalar.ofCore (CR.sinSpec x.toCore) := by
+    Libm.sin (self := Libm.correctlyRounded) x = FScalar.ofCore (CR.sinSpec .rne x.toCore) := by
   obtain ⟨a, ha⟩ := ok_of_decided h
   show (LibmCR.sin x).getD .nan = _
   rw [ha]; exact LibmCR.sin_spec ha
 
 theorem correctlyRounded_cos {x : FScalar ty} (h : Decided (LibmCR.cos x)) :
-    Libm.cos (self := Libm.correctlyRounded) x = FScalar.ofCore (CR.cosSpec x.toCore) := by
+    Libm.cos (self := Libm.correctlyRounded) x = FScalar.ofCore (CR.cosSpec .rne x.toCore) := by
   obtain ⟨a, ha⟩ := ok_of_decided h
   show (LibmCR.cos x).getD .nan = _
   rw [ha]; exact LibmCR.cos_spec ha
 
 theorem correctlyRounded_atan {x : FScalar ty} (h : Decided (LibmCR.atan x)) :
-    Libm.atan (self := Libm.correctlyRounded) x = FScalar.ofCore (CR.atanSpec x.toCore) := by
+    Libm.atan (self := Libm.correctlyRounded) x = FScalar.ofCore (CR.atanSpec .rne x.toCore) := by
   obtain ⟨a, ha⟩ := ok_of_decided h
   show (LibmCR.atan x).getD .nan = _
   rw [ha]; exact LibmCR.atan_spec ha
 
 theorem correctlyRounded_atan2 {y x : FScalar ty} (h : Decided (LibmCR.atan2 y x)) :
     Libm.atan2 (self := Libm.correctlyRounded) y x =
-      FScalar.ofCore (CR.atan2Spec y.toCore x.toCore) := by
+      FScalar.ofCore (CR.atan2Spec .rne y.toCore x.toCore) := by
   obtain ⟨a, ha⟩ := ok_of_decided h
   show (LibmCR.atan2 y x).getD .nan = _
   rw [ha]; exact LibmCR.atan2_spec ha

@@ -24,7 +24,7 @@ namespace Aeneas.Std.IEEE.CR
 
 /-- The outcome of a reference computation. -/
 inductive Rounded (α : Type) where
-  /-- The correctly rounded value. -/
+  /-- The value, rounded in the requested mode (`.rne`: the correctly rounded value). -/
   | ok (a : α)
   /-- The Ziv loop ran out of fuel before an enclosure decided the rounding. -/
   | exhausted
@@ -83,9 +83,10 @@ def zivFuel : Nat := 10
 def zivPrec (p : Nat) : Nat := p + 24
 
 /-- The correctly rounded (to nearest, ties to even) value of a real known by its enclosures. -/
-def roundEnclosure {e m : Nat} (enclose : Nat → Option Ival) : Rounded (IEEEFloat e m) :=
+def roundEnclosure {e m : Nat} (mode : Mode) (enclose : Nat → Option Ival) :
+    Rounded (IEEEFloat e m) :=
   match ziv (m + 1) enclose zivFuel (zivPrec (m + 1)) with
-  | some l => .ok (IEEEFloat.roundLocated .rne l)
+  | some l => .ok (IEEEFloat.roundLocated mode l)
   | none => .exhausted
 
 end Aeneas.Std.IEEE.CR

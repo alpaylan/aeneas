@@ -12,6 +12,9 @@ reference functions in the directed modes and checks the property on every membe
 
 namespace float_robust
 
+-- The claims hold for every `Libm`: the instance argument is the point, not a missing instance.
+set_option linter.concreteInstances false
+
 /-- `std::f32::consts::PI`. -/
 def pi32 : F32 := FScalar.lit .F32 0x40490fdb
 def zero32 : F32 := FScalar.lit .F32 0x0

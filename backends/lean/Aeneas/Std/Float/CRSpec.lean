@@ -6,6 +6,7 @@ public import Aeneas.Std.Float.CRSpec.Pi
 public import Aeneas.Std.Float.CRSpec.Trig
 public import Aeneas.Std.Float.CRSpec.Atan
 public import Aeneas.Std.Float.CRSpec.Funcs
+public import Aeneas.Std.Float.CRSpec.Faithful
 
 /-!
 # Correctness of the correctly rounded reference libm (milestone M5)
@@ -17,5 +18,6 @@ public import Aeneas.Std.Float.CRSpec.Funcs
 - `Pi`: Machin's formula; the cached table is kernel-checked against `piMachin`;
 - `Trig`, `Atan`: the function enclosures contain `Real.sin`, `Real.cos`, `atan2R`;
 - `Funcs`: on bit patterns, every `.ok` result is the correct rounding of the real function,
-  and `Libm.correctlyRounded` agrees with it whenever the outcome is decided.
+  and `Libm.correctlyRounded` agrees with it whenever the outcome is decided;
+- `Faithful`: robust witnesses, a finite case split over the faithful set `{RD, RU}`.
 -/

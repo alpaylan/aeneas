@@ -34,6 +34,7 @@ package «tests» {}
 @[default_target] lean_lib CheckedNegSignum
 @[default_target] lean_lib ChunksExact
 @[default_target] lean_lib CloneChar
+@[default_target] lean_lib CloneCount
 @[default_target] lean_lib Closures
 @[default_target] lean_lib Constants
 @[default_target] lean_lib ConstantsLean

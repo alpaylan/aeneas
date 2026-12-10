@@ -384,11 +384,45 @@ theorem Vec.index_mut_Range_spec {α : Type _} (v : Vec α) (r : core.ops.range.
 
 end alloc.vec
 
+/-- The elements `Vec::extend_with(n, value)` writes (`alloc/src/vec/spec_extend_with.rs`):
+    `n - 1` clones of `value`, made first to last, then `value` itself, moved into the last slot
+    without a clone; nothing for `n = 0`. `vec![x; n]` and `Vec::resize` both write these. -/
+@[expose]
+def alloc.vec.extend_with_elems {T : Type _} (cloneInst : core.clone.Clone T) (value : T) :
+    (n : Nat) → Result { l : List T // l.length = n }
+  | 0 => ok ⟨[], rfl⟩
+  | 1 => ok ⟨[value], rfl⟩
+  | n + 2 => do
+    let c ← cloneInst.clone value
+    let l ← alloc.vec.extend_with_elems cloneInst value (n + 1)
+    ok ⟨c :: l.val, by simp [l.property]⟩
+
+theorem alloc.vec.extend_with_elems_spec {T : Type _} (cloneInst : core.clone.Clone T)
+    (value : T) (h : cloneInst.clone value = ok value) :
+    ∀ n, alloc.vec.extend_with_elems cloneInst value n ⦃ l => l.val = List.replicate n value ⦄
+  | 0 => by simp [extend_with_elems]
+  | 1 => by simp [extend_with_elems]
+  | n + 2 => by
+    rw [extend_with_elems]
+    simp only [h, bind_tc_ok]
+    apply spec_bind (extend_with_elems_spec cloneInst value h (n + 1))
+    intro l hl
+    simp [hl, List.replicate_succ]
+
+/-- A failing clone fails `extend_with` of two elements or more (the first clone is made). -/
+theorem alloc.vec.extend_with_elems_clone_fail {T : Type _} (cloneInst : core.clone.Clone T)
+    (value : T) (e : Error) (h : cloneInst.clone value = fail e) (n : Nat) (hn : 2 ≤ n) :
+    alloc.vec.extend_with_elems cloneInst value n = fail e := by
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
+  simp [extend_with_elems, h]
+
+/-- Model of `vec![x; n]` (`alloc/src/vec/spec_from_elem.rs`: `extend_with(n, x)` on an empty
+    vector), so `x` is cloned `n - 1` times. -/
 @[expose, rust_fun "alloc::vec::from_elem"]
 def alloc.vec.from_elem
   {T : Type _} (cloneInst : core.clone.Clone T)
   (x : T) (n : Usize) : Result (alloc.vec.Vec T) := do
-  let l ← List.clone cloneInst.clone (List.replicate n.val x)
+  let l ← alloc.vec.extend_with_elems cloneInst x n.val
   ok (.from l.val (by have := l.property; scalar_tac))
 
 @[step]
@@ -398,7 +432,7 @@ theorem alloc.vec.from_elem_spec {T : Type _} (cloneInst : core.clone.Clone T)
   v.val = List.replicate n.val x ∧
   v.length = n.val ⦄ := by
   unfold from_elem
-  apply spec_bind (@List.clone_spec _ cloneInst.clone (List.replicate n.val x) (by intros; simp_all))
+  apply spec_bind (alloc.vec.extend_with_elems_spec cloneInst x h n.val)
   intro l hl
   simp [hl]
 
@@ -479,14 +513,17 @@ theorem alloc.vec.Vec.as_mut_slice.step_spec {T : Type _} (v : alloc.vec.Vec T) 
       p.1.val = v.val ∧ ∀ s, (p.2 s).val = s.val ⦄ := by
   simp [lift, alloc.vec.Vec.as_mut_slice, alloc.vec.Vec.deref_mut, Vec.val]
 
+/-- Model of `Vec::resize` (<https://doc.rust-lang.org/std/vec/struct.Vec.html#method.resize>):
+    growing writes `extend_with(new_len - len, value)` (`value` cloned `new_len - len - 1` times);
+    otherwise the vector is truncated and `value` dropped, with no clone. -/
 @[expose, rust_fun "alloc::vec::{alloc::vec::Vec<@T>}::resize" (keepParams := [true,false])]
 def alloc.vec.Vec.resize {T : Type _} (cloneInst : core.clone.Clone T)
   (v : alloc.vec.Vec T) (new_len : Usize) (value : T) : Result (alloc.vec.Vec T) := do
-  if new_len.val < v.length then
+  if new_len.val ≤ v.length then
     ok (.from (v.val.resize new_len value) (by scalar_tac))
   else
-    let value ← cloneInst.clone value
-    ok (.from (v.val.resize new_len value) (by scalar_tac))
+    let l ← alloc.vec.extend_with_elems cloneInst value (new_len.val - v.length)
+    ok (.from (v.val ++ l.val) (by have := l.property; simp only [List.length_append]; scalar_tac))
 
 @[step]
 theorem alloc.vec.Vec.resize_spec {T} (cloneInst : core.clone.Clone T)
@@ -497,7 +534,10 @@ theorem alloc.vec.Vec.resize_spec {T} (cloneInst : core.clone.Clone T)
   rw [resize]
   split
   . simp
-  . simp [*]
+  . apply spec_bind (alloc.vec.extend_with_elems_spec cloneInst value hClone _)
+    intro l hl
+    simp only [spec_ok, Vec.from_val, hl]
+    rw [List.resize_of_length_le _ _ _ (by scalar_tac)]
 
 @[simp↓, scalar_tac_simps↓, grind =, agrind =]
 theorem alloc.vec.Vec.set_getElem!_eq α [Inhabited α] (x : alloc.vec.Vec α) (i : Usize) :

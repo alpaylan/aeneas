@@ -223,6 +223,11 @@ theorem resize_length (l : List α) (new_len : Nat) (x : α) :
   induction l <;> simp_all [resize]
   scalar_tac
 
+/-- Growing appends copies of `x`. -/
+theorem resize_of_length_le (l : List α) (new_len : Nat) (x : α) (h : l.length ≤ new_len) :
+  l.resize new_len x = l ++ replicate (new_len - l.length) x := by
+  simp [resize, take_of_length_le h]
+
 @[simp] theorem slice_zero_j (l : List α) : l.slice 0 j = l.take j := by simp [slice]
 
 theorem slice_length_le (i j : Nat) (ls : List α) : (ls.slice i j).length ≤ ls.length := by

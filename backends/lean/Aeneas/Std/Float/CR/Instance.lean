@@ -42,6 +42,7 @@ def cos : FScalar ty → CR.Rounded (FScalar ty) := lift1 (CR.cos .rne)
 def atan : FScalar ty → CR.Rounded (FScalar ty) := lift1 (CR.atan .rne)
 def tan : FScalar ty → CR.Rounded (FScalar ty) := lift1 (CR.tan .rne)
 def atan2 : FScalar ty → FScalar ty → CR.Rounded (FScalar ty) := lift2 (CR.atan2 .rne)
+def hypot : FScalar ty → FScalar ty → CR.Rounded (FScalar ty) := lift2 (CR.hypot .rne)
 
 /-- A function the reference does not implement. -/
 def none1 (_ : FScalar ty) : CR.Rounded (FScalar ty) := .unimplemented
@@ -75,7 +76,7 @@ def Libm.correctlyRounded : Libm where
   tanh x := (LibmCR.none1 x).getD .nan
   asinh x := (LibmCR.none1 x).getD .nan
   acosh x := (LibmCR.none1 x).getD .nan
-  hypot x y := (LibmCR.none2 x y).getD .nan
+  hypot x y := (LibmCR.hypot x y).getD .nan
   cbrt x := (LibmCR.none1 x).getD .nan
   fdim x y := (LibmCR.none2 x y).getD .nan
   tgamma x := (LibmCR.none1 x).getD .nan

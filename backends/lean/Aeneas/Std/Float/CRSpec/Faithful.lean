@@ -93,6 +93,7 @@ theorem tan_sound : Sound1 (ty := ty) CR.tan CR.tanSpec := fun _ _ _ h => CR.tan
 theorem atan_sound : Sound1 (ty := ty) CR.atan CR.atanSpec :=
   fun _ _ _ h => CR.atan_spec (oneDecodes ty) h
 theorem atan2_sound : Sound2 (ty := ty) CR.atan2 CR.atan2Spec := fun _ _ _ _ h => CR.atan2_spec h
+theorem hypot_sound : Sound2 (ty := ty) CR.hypot CR.hypotSpec := fun _ _ _ _ h => CR.hypot_spec h
 
 end Aeneas.Std.LibmCR
 
@@ -109,6 +110,8 @@ def FaithfulTan (ty : FScalarTy) : Prop := ∀ x : FScalar ty, FaithfulAt1 CR.ta
 def FaithfulAtan (ty : FScalarTy) : Prop := ∀ x : FScalar ty, FaithfulAt1 CR.atanSpec x (atan x)
 def FaithfulAtan2 (ty : FScalarTy) : Prop :=
   ∀ y x : FScalar ty, FaithfulAt2 CR.atan2Spec y x (atan2 y x)
+def FaithfulHypot (ty : FScalarTy) : Prop :=
+  ∀ x y : FScalar ty, FaithfulAt2 CR.hypotSpec x y (hypot x y)
 
 variable {ty : FScalarTy}
 
@@ -131,5 +134,9 @@ theorem robust_atan (hf : FaithfulAtan ty) {x : FScalar ty} {p : FScalar ty → 
 theorem robust_atan2 (hf : FaithfulAtan2 ty) {y x : FScalar ty} {p : FScalar ty → Bool}
     (h : (faithful2 CR.atan2 y x).all p = true) : p (atan2 y x) = true :=
   all_faithful2 atan2_sound (hf y x) h
+
+theorem robust_hypot (hf : FaithfulHypot ty) {x y : FScalar ty} {p : FScalar ty → Bool}
+    (h : (faithful2 CR.hypot x y).all p = true) : p (hypot x y) = true :=
+  all_faithful2 hypot_sound (hf x y) h
 
 end Aeneas.Std.Libm

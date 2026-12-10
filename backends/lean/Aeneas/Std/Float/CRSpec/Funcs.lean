@@ -2,6 +2,7 @@ module
 public import Aeneas.Std.Float.CRSpec.Ziv
 public import Aeneas.Std.Float.CRSpec.Trig
 public import Aeneas.Std.Float.CRSpec.Atan
+public import Aeneas.Std.Float.CRSpec.Hypot
 public import Aeneas.Std.Float.CR.Instance
 public import Aeneas.Std.Float.Spec.Exact
 @[expose] public section
@@ -16,7 +17,8 @@ correctly rounded value (`Spec/Correct.lean`: `roundReal_nearest`, `roundReal_ne
 
 **`f_spec : f mode x = .ok y → y = fSpec mode x`.** A produced value is correct; `exhausted`
 makes no claim (and the campaigns measure that it does not happen). For Rust values and for the instance:
-`LibmCR.f_spec` and `correctlyRounded_f`.
+`LibmCR.f_spec` and `correctlyRounded_f`. The functions are `sin`, `cos`, `tan`, `atan2`, `atan`
+and `hypot`.
 -/
 
 namespace Aeneas.Std.IEEE.CR
@@ -148,6 +150,27 @@ theorem atan_spec (hone : OneDecodes e m) {mode : Mode} {x y : IEEEFloat e m}
   cases hd : x.decode <;> simp only [hd] at h2 ⊢ <;> try exact h2
   next l => rw [h2, hone_real, atan2R, if_pos one_pos, div_one]
 
+/-! ## hypot -/
+
+/-- `hypot` as C99 F.9.4.3 specifies it, with `√(x² + y²)` rounded once on finite nonzero
+arguments. -/
+noncomputable def hypotSpec (mode : Mode) (x y : IEEEFloat e m) : IEEEFloat e m :=
+  match x.decode, y.decode with
+  | .inf _, _ | _, .inf _ => inf false
+  | .nan, _ | _, .nan => qnan
+  | .zero _, _ => y.abs
+  | .num _, .zero _ => x.abs
+  | .num _, .num _ => roundReal mode (Real.sqrt (x.toReal ^ 2 + y.toReal ^ 2))
+
+theorem hypot_spec {mode : Mode} {x y r : IEEEFloat e m} (h : CR.hypot mode x y = .ok r) :
+    r = hypotSpec mode x y := by
+  unfold CR.hypot at h; unfold hypotSpec
+  cases hx : x.decode <;> cases hy : y.decode <;> simp only [hx, hy, Rounded.ok.injEq] at h ⊢ <;>
+    try exact h.symm
+  next lx ly =>
+    rw [decode_num_toReal hx, decode_num_toReal hy]
+    exact roundEnclosure_eq (hypotEnclose_spec _ _ _ _) h
+
 end Aeneas.Std.IEEE.CR
 
 /-! ## On Rust values, and for the instance -/
@@ -188,6 +211,10 @@ theorem tan_spec {x y : FScalar ty} (h : tan x = .ok y) :
 theorem atan2_spec {y x r : FScalar ty} (h : atan2 y x = .ok r) :
     r = FScalar.ofCore (CR.atan2Spec .rne y.toCore x.toCore) :=
   lift2_spec (f := CR.atan2 .rne) (spec := CR.atan2Spec .rne) (fun _ _ _ hx => CR.atan2_spec hx) h
+
+theorem hypot_spec {x y r : FScalar ty} (h : hypot x y = .ok r) :
+    r = FScalar.ofCore (CR.hypotSpec .rne x.toCore y.toCore) :=
+  lift2_spec (f := CR.hypot .rne) (spec := CR.hypotSpec .rne) (fun _ _ _ hx => CR.hypot_spec hx) h
 
 /-- `1.0` decodes as expected in every Rust format. -/
 theorem oneDecodes (ty : FScalarTy) : CR.OneDecodes ty.e ty.m := by
@@ -249,5 +276,12 @@ theorem correctlyRounded_atan2 {y x : FScalar ty} (h : Decided (LibmCR.atan2 y x
   obtain ⟨a, ha⟩ := ok_of_decided h
   show (LibmCR.atan2 y x).getD .nan = _
   rw [ha]; exact LibmCR.atan2_spec ha
+
+theorem correctlyRounded_hypot {x y : FScalar ty} (h : Decided (LibmCR.hypot x y)) :
+    Libm.hypot (self := Libm.correctlyRounded) x y =
+      FScalar.ofCore (CR.hypotSpec .rne x.toCore y.toCore) := by
+  obtain ⟨a, ha⟩ := ok_of_decided h
+  show (LibmCR.hypot x y).getD .nan = _
+  rw [ha]; exact LibmCR.hypot_spec ha
 
 end Aeneas.Std

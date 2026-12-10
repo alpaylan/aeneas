@@ -2,6 +2,7 @@ module
 public import Aeneas.Std.Float.CR.Ziv
 public import Aeneas.Std.Float.CR.Trig
 public import Aeneas.Std.Float.CR.Atan
+public import Aeneas.Std.Float.CR.Hypot
 public import Aeneas.Std.Float.IEEE.Arith
 public import Aeneas.Std.Float.IEEE.Convert
 @[expose] public section
@@ -70,5 +71,15 @@ def atan2 (mode : Mode) (y x : IEEEFloat e m) : Rounded (IEEEFloat e m) :=
 /-- `atan x = atan2 x 1`, which also gives `atan ±0 = ±0` and `atan ±∞ = ±π/2`. -/
 def atan (mode : Mode) (x : IEEEFloat e m) : Rounded (IEEEFloat e m) :=
   atan2 mode x (ofInt .rne 1)
+
+/-- `hypot x y` (C99 F.9.4.3): `√(x² + y²)`, rounded once. `hypot(±∞, y) = +∞` even for a NaN
+`y` (and symmetrically); otherwise a NaN gives NaN; `hypot(x, ±0) = |x|` (and symmetrically). -/
+def hypot (mode : Mode) (x y : IEEEFloat e m) : Rounded (IEEEFloat e m) :=
+  match x.decode, y.decode with
+  | .inf _, _ | _, .inf _ => .ok (inf false)
+  | .nan, _ | _, .nan => .ok qnan
+  | .zero _, _ => .ok y.abs
+  | .num _, .zero _ => .ok x.abs
+  | .num lx, .num ly => roundEnclosure mode (hypotEnclose (zOf lx) lx.ex (zOf ly) ly.ex)
 
 end Aeneas.Std.IEEE.CR

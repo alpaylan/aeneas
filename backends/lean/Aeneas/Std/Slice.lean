@@ -1050,44 +1050,57 @@ theorem Slice.mapM_spec {α β} {f : α → Result β} {s : Slice α} {post : Na
 -- Slice.fill — overwrite every element with a clone of `v`
 -- ============================================================================
 
-/-- Model for `<[T]>::fill(v)`: returns a slice of the same length where every
-    element is obtained by calling `clone(v)`. Mirrors Rust stdlib. -/
+/-- The elements `<[T]>::fill(value)` writes (`core/src/slice/specialize.rs`, `spec_fill`): each
+    element but the last becomes `el.clone_from(&value)`, first to last, and the last one becomes
+    `value` itself, moved without a clone. -/
+@[expose]
+def core.slice.Slice.fill_elems {T : Type _} (cloneInst : core.clone.Clone T) (value : T) :
+    (l : List T) → Result { l' : List T // l'.length = l.length }
+  | [] => ok ⟨[], rfl⟩
+  | [_] => ok ⟨[value], rfl⟩
+  | x :: y :: rest => do
+    let x' ← cloneInst.clone_from x value
+    let l ← core.slice.Slice.fill_elems cloneInst value (y :: rest)
+    ok ⟨x' :: l.val, by simp [l.property]⟩
+
+theorem core.slice.Slice.fill_elems_spec {T : Type _} (cloneInst : core.clone.Clone T) (v : T)
+    (hclone : ∀ x, cloneInst.clone_from x v ⦃ fun v' => v' = v ⦄) :
+    ∀ l, core.slice.Slice.fill_elems cloneInst v l ⦃ l' => l'.val = List.replicate l.length v ⦄
+  | [] => by simp [fill_elems]
+  | [_] => by simp [fill_elems]
+  | x :: y :: rest => by
+    rw [fill_elems]
+    apply spec_bind (hclone x)
+    intro x' hx'
+    apply spec_bind (fill_elems_spec cloneInst v hclone (y :: rest))
+    intro l hl
+    simp [hx', hl, List.replicate_succ]
+
+/-- A failing `clone_from` into the first element fails a fill of two elements or more. -/
+theorem core.slice.Slice.fill_elems_clone_from_fail {T : Type _} (cloneInst : core.clone.Clone T)
+    (v x y : T) (rest : List T) (e : Error) (h : cloneInst.clone_from x v = fail e) :
+    core.slice.Slice.fill_elems cloneInst v (x :: y :: rest) = fail e := by
+  simp [fill_elems, h]
+
+/-- Model of `<[T]>::fill` (<https://doc.rust-lang.org/std/primitive.slice.html#method.fill>):
+    `value` is cloned (`clone_from`) into every element but the last, and moved into the last. -/
 @[expose, rust_fun "core::slice::{[@T]}::fill"]
 def core.slice.Slice.fill {T : Type _} (cloneInst : core.clone.Clone T)
-    (s : Slice T) (v : T) : Result (Slice T) :=
-  do let ⟨l, p⟩ ← List.mapM_with_length (fun _ => cloneInst.clone v) s.val
-     ok (.from l (by grind))
-
-private theorem List.mapM_const_ok {T : Type _} (l : List T)
-    {g : Result T} {v : T} (hg : g = ok v) :
-    l.mapM (fun _ => g) = ok (List.replicate l.length v) := by
-  subst hg
-  have : ∀ acc, List.mapM.loop (fun _ => ok v) l acc = ok (acc.reverse ++ List.replicate l.length v) := by
-    intro acc; induction l generalizing acc with
-    | nil => simp [List.mapM.loop, pure]
-    | cons _ _ ih => simp [List.mapM.loop, bind_tc_ok, ih, List.reverse_cons, List.append_assoc, List.replicate_succ]
-  simp [List.mapM, this]
+    (s : Slice T) (v : T) : Result (Slice T) := do
+  let l ← core.slice.Slice.fill_elems cloneInst v s.val
+  ok (.from l.val (by have := l.property; have := s.property; scalar_tac))
 
 @[step]
 theorem core.slice.Slice.fill.spec {T : Type _} (cloneInst : core.clone.Clone T)
     (s : Slice T) (v : T)
-    (hclone : cloneInst.clone v ⦃ fun v' => v' = v ⦄) :
+    (hclone : ∀ x, cloneInst.clone_from x v ⦃ fun v' => v' = v ⦄) :
     core.slice.Slice.fill cloneInst s v
     ⦃ (s' : Slice T) =>
       s'.length = s.length ∧
       s'.val = List.replicate s.length v ⦄ := by
   simp only [fill]
-  apply spec_bind (List.mapM_with_length_spec (post := fun _ v' => v' = v)
-    (f := fun _ => cloneInst.clone v) (l := s.val) (by intros i hi; exact hclone))
-  intro l' hl'
-  simp only [spec_ok]
-  have hlen := l'.property
-  have hrep : l'.val = List.replicate s.val.length v := by
-    apply List.ext_getElem
-    · simp [hlen]
-    · intro i h1 h2
-      simp only [List.getElem_replicate]
-      exact hl' i h1
-  simp [hrep, Slice.length]
+  apply spec_bind (core.slice.Slice.fill_elems_spec cloneInst v hclone s.val)
+  intro l hl
+  simp [hl, Slice.length]
 
 end Aeneas.Std

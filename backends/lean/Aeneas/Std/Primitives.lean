@@ -235,6 +235,14 @@ instance Result_Nonempty (α : Type u) : Nonempty (Result α) :=
 def massert (b : Prop) [Decidable b] : Result Unit :=
   if b then ok () else fail assertionFailure
 
+/-- `massert_with e b` fails with `e` if `b` does not hold. The translation of a Rust built-in
+    check fails with the error of the check: `arrayOutOfBounds` for a bounds check,
+    `integerOverflow` for an overflow check, `divisionByZero` for a division or remainder by zero,
+    and `panic` for the checks without a dedicated error. `massert b` (an `assert!`) fails with
+    `assertionFailure`. -/
+def massert_with (e : Error) (b : Prop) [Decidable b] : Result Unit :=
+  if b then ok () else fail e
+
 @[simp]
 def Result.ofOption {a : Type u} (x : Option a) (e : Error) : Result a :=
   match x with

@@ -25,4 +25,24 @@ theorem spec_massert (b : Prop) [Decidable b] : Std.WP.spec (massert b) P ↔ (b
 @[simp, global_simps] theorem massert_True : massert True = ok () := by simp [massert]
 @[simp, global_simps] theorem massert_False : massert False = fail .assertionFailure := by simp [massert]
 
+@[step]
+theorem massert_with_spec (e : Error) (b : Prop) [Decidable b] (h : b) :
+  massert_with e b ⦃ _ => b ⦄ := by
+  simp [massert_with, *]
+
+@[simp, step_pre_simps, bvify]
+theorem massert_with_ok (e : Error) (b : Prop) [Decidable b] : massert_with e b = ok () ↔ b := by
+  grind [massert_with, fail_not_ok]
+
+@[simp, step_pre_simps, bvify]
+theorem spec_massert_with (e : Error) (b : Prop) [Decidable b] :
+    Std.WP.spec (massert_with e b) P ↔ (b ∧ P ()) := by
+  simp [massert_with]
+  split <;> simp <;> grind
+
+@[simp, global_simps] theorem massert_with_True (e : Error) : massert_with e True = ok () := by
+  simp [massert_with]
+@[simp, global_simps] theorem massert_with_False (e : Error) : massert_with e False = fail e := by
+  simp [massert_with]
+
 end Aeneas.Std

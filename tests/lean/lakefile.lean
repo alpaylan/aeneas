@@ -61,6 +61,7 @@ package «tests» {}
 @[default_target] lean_lib FloatWitness
 @[default_target] lean_lib FloatRem
 @[default_target] lean_lib FloatRobust
+@[default_target] lean_lib FloatPlatform
 @[default_target] lean_lib Floats
 @[default_target] lean_lib FloatShadow
 @[default_target] lean_lib FnItemArg

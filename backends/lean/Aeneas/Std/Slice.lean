@@ -669,7 +669,7 @@ def core.slice.index.SliceIndexRangeFromUsizeSlice.index {T : Type _}
   (r : core.ops.range.RangeFrom Usize) (s : Slice T) : Result (Slice T) :=
   if r.start.val ≤ s.length then
     ok (s.drop r.start)
-  else fail .undef
+  else fail .panic -- Rust panics (`slice_start_index_len_fail`), like `index_mut`
 
 @[expose, rust_fun "core::slice::index::{core::slice::index::SliceIndex<core::ops::range::RangeFrom<usize>, [@T], [@T]>}::index_mut"]
 def core.slice.index.SliceIndexRangeFromUsizeSlice.index_mut {T : Type _}

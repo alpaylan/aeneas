@@ -24,7 +24,7 @@ theorem insert_at_len_spec (v : alloc.vec.Vec Std.U32) (x : Std.U32)
 
 /-- Rust panics if the index is greater than the length. -/
 theorem insert_past_len_fails (x : Std.U32) :
-    insert (alloc.vec.Vec.new Std.U32) 1#usize x = fail .arrayOutOfBounds := by
+    insert (alloc.vec.Vec.new Std.U32) 1#usize x = fail .panic := by
   simp [insert, alloc.vec.Vec.insert]
 
 end vec_insert

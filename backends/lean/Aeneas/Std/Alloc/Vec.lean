@@ -187,7 +187,7 @@ def Vec.insert {α : Type u} (v: Vec α) (i: Usize) (x: α) : Result (Vec α) :=
     else
       fail maximumSizeExceeded
   else
-    fail arrayOutOfBounds
+    fail panic -- Rust's `panic!` (`insertion index ... should be <= len`), not a bounds check
 
 @[step]
 theorem Vec.insert_spec {α : Type u} (v: Vec α) (i: Usize) (x: α)

@@ -844,7 +844,8 @@ let pure_builtin_fun_id_to_string (fid : pure_builtin_fun_id) : string =
   match fid with
   | Return -> "@return"
   | Fail -> "@fail"
-  | Assert -> "@assert"
+  | Assert A.AssertionFailure -> "@assert"
+  | Assert error -> "@assert[" ^ A.show_assert_error error ^ "]"
   | Loop n -> if n = 0 then "@loop" else "@loop(" ^ string_of_int n ^ ")"
   | RecLoopCall n ->
       if n = 0 then "@recLoopCall" else "@recLoopCall(" ^ string_of_int n ^ ")"

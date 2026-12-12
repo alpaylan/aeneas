@@ -1718,9 +1718,11 @@ let mk_to_result_texpr (span : Meta.span) (e : texpr) : texpr =
   let qualif = { e = qualif; ty = qualif_ty } in
   [%add_loc] mk_app span qualif e
 
-(** Create a call to [massert]: [massert scrut] has type [Result ()]. *)
-let mk_massert_texpr (span : Meta.span) (scrut : texpr) : texpr =
-  let id = FunOrOp (Fun (Pure Assert)) in
+(** Create a call to [massert]: [massert scrut] has type [Result ()] and fails
+    with [error] (by default [assertionFailure]). *)
+let mk_massert_texpr ?(error : A.assert_error = A.AssertionFailure)
+    (span : Meta.span) (scrut : texpr) : texpr =
+  let id = FunOrOp (Fun (Pure (Assert error))) in
   let qualif = Qualif { id; generics = empty_generic_args } in
   let qualif_ty = mk_arrow mk_bool_ty (mk_result_ty mk_unit_ty) in
   let qualif = { e = qualif; ty = qualif_ty } in

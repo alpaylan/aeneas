@@ -1345,13 +1345,35 @@ let ctx_compute_captured_lean_prelude_types (ctx : extraction_ctx) :
     captured_lean_builtin_names = StringSet.of_list captured_builtins;
   }
 
+(** The names of [massert]: an assertion failing with [assertionFailure] is
+    [massert b]; in Lean, one failing with another error [e] is
+    [massert_with e b] (the error is printed by the extraction of the call). The
+    other backends have a single failure, so every assertion is [massert b]. *)
+let assert_functions () : (pure_builtin_fun_id * string) list =
+  let with_error = if backend () = Lean then "massert_with" else "massert" in
+  List.map
+    (fun (e : LlbcAst.assert_error) ->
+      let name = if e = LlbcAst.AssertionFailure then "massert" else with_error in
+      (Assert e, name))
+    LlbcAst.all_assert_errors
+
+(** The constructor of [Aeneas.Std.Error] an assertion fails with. *)
+let lean_assert_error_name (e : LlbcAst.assert_error) : string =
+  match e with
+  | LlbcAst.AssertionFailure -> "assertionFailure"
+  | LlbcAst.ArrayOutOfBounds -> "arrayOutOfBounds"
+  | LlbcAst.IntegerOverflow -> "integerOverflow"
+  | LlbcAst.DivisionByZero -> "divisionByZero"
+  | LlbcAst.AssertPanic -> "panic"
+
 let builtin_pure_functions () : (pure_builtin_fun_id * string) list =
+  assert_functions ()
+  @
   match backend () with
   | FStar ->
       [
         (Return, "return");
         (Fail, "fail");
-        (Assert, "massert");
         (FuelDecrease, "decrease");
         (FuelEqZero, "is_zero");
         (UpdateAtIndex Slice, "slice_update_usize");
@@ -1367,7 +1389,6 @@ let builtin_pure_functions () : (pure_builtin_fun_id * string) list =
       [
         (Return, "return_");
         (Fail, "fail_");
-        (Assert, "massert");
         (UpdateAtIndex Slice, "slice_update_usize");
         (UpdateAtIndex Array, "array_update_usize");
         (IndexAtIndex Slice, "slice_index_usize");
@@ -1381,7 +1402,6 @@ let builtin_pure_functions () : (pure_builtin_fun_id * string) list =
       [
         (Return, "return");
         (Fail, "fail_");
-        (Assert, "massert");
         (Discriminant, "read_discriminant");
         (UpdateAtIndex Slice, "Slice.update");
         (UpdateAtIndex Array, "Array.update");
@@ -1399,7 +1419,6 @@ let builtin_pure_functions () : (pure_builtin_fun_id * string) list =
       [
         (Return, "return");
         (Fail, "fail");
-        (Assert, "massert");
         (UpdateAtIndex Slice, "slice_update_usize");
         (UpdateAtIndex Array, "array_update_usize");
         (IndexAtIndex Slice, "slice_index_usize");

@@ -1106,6 +1106,13 @@ and extract_function_call (span : Meta.span) (ctx : extraction_ctx)
           F.pp_print_string fmt
             "/- ERROR: ill-formed builtin: invalid number of filtering \
              arguments -/");
+      (* [massert_with e b]: print the error (see [assert_functions]) *)
+      (match fun_id with
+      | Pure (Assert error)
+        when backend () = Lean && error <> LlbcAst.AssertionFailure ->
+          F.pp_print_space fmt ();
+          F.pp_print_string fmt ("." ^ lean_assert_error_name error)
+      | _ -> ());
       (* Print the arguments *)
       List.iter
         (fun ve ->

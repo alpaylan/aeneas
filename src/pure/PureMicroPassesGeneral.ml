@@ -26,16 +26,19 @@ let remove_meta (ctx : ctx) (def : fun_decl) : fun_decl =
         ~~> massert (e0 || e1); if e0 then e_then else cont
     ]}
     This eventually allows properly reconstructing the or patterns in
-    assertions. *)
+    assertions. The hoisted [massert] keeps the error of the original one (an
+    assertion translating a built-in check fails with the check's error, see
+    [LlbcAst.assert_error_of_check_kind]). *)
 let intro_massert_visitor (_ctx : ctx) (def : fun_decl) =
   let span = def.item_meta.span in
-  let mk_massert scrut = mk_massert_texpr span scrut in
-  (* Check if an expression is a [massert] application, and if so return the
-     argument *)
-  let get_massert_arg (e : texpr) : texpr option =
+  let mk_massert ?error scrut = mk_massert_texpr ?error span scrut in
+  (* Check if an expression is a [massert] application, and if so return its
+     error and argument *)
+  let get_massert_arg (e : texpr) : (A.assert_error * texpr) option =
     match e.e with
-    | App ({ e = Qualif { id = FunOrOp (Fun (Pure Assert)); _ }; _ }, scrut_arg)
-      -> Some scrut_arg
+    | App
+        ( { e = Qualif { id = FunOrOp (Fun (Pure (Assert error))); _ }; _ },
+          scrut_arg ) -> Some (error, scrut_arg)
     | _ -> None
   in
   (* Look for a [massert] call, possibly hidden behind a chain of leading
@@ -57,12 +60,12 @@ let intro_massert_visitor (_ctx : ctx) (def : fun_decl) =
      [massert] call beneath, so that the merging below can fire.
 
      If we find a match, we return the pattern of the [massert] call, its
-     argument [e1], the expression which follows it, and a function that
+     error and argument [e1], the expression which follows it, and a function that
      rebuilds the (possibly peeled) wrapping let-bindings around a
      replacement expression. If there is no leading non-monadic let, the
      rebuilding function is the identity. *)
   let rec find_massert_let (branch_ty : ty) (e : texpr) :
-      (tpat * texpr * texpr * (expr -> expr)) option =
+      (tpat * (A.assert_error * texpr) * texpr * (expr -> expr)) option =
     match e.e with
     | Let (true, pat, rhs, cont) -> (
         (* Monadic binding: we're allowed to dive into the rhs to extract an assertion *)
@@ -136,8 +139,9 @@ let intro_massert_visitor (_ctx : ctx) (def : fun_decl) =
                   let massert_scrut =
                     if negate then mk_bool_not scrut else scrut
                   in
+                  let error, e1 = e1 in
                   let new_scrut = mk_bool_or massert_scrut e1 in
-                  let massert = mk_massert new_scrut in
+                  let massert = mk_massert ~error new_scrut in
                   let remaining_switch =
                     { e = Switch (scrut, mk_if cont other); ty = branch.ty }
                   in

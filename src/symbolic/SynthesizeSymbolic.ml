@@ -173,9 +173,12 @@ let synthesize_assignment (ctx : Contexts.eval_ctx) (lplace : mplace)
     (rvalue : tvalue) (rplace : mplace option) (e : expr) : expr =
   Meta (Assignment (ctx, lplace, rvalue, rplace), e)
 
-let synthesize_assertion (ctx : Contexts.eval_ctx) (expected : bool)
+(** The assertion fails with the error of its check kind (see
+    [assert_error_of_check_kind]) *)
+let synthesize_assertion (ctx : Contexts.eval_ctx) (assertion : assertion)
     (v : tvalue) (e : expr) =
-  Assertion (ctx, expected, v, e)
+  let error = assert_error_of_check_kind assertion.check_kind in
+  Assertion (ctx, error, assertion.expected, v, e)
 
 let save_snapshot (ctx : Contexts.eval_ctx) : expr -> expr =
   (* Note that we take care to generate the fresh meta id immediately, so

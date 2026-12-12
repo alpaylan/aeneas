@@ -102,7 +102,11 @@ type array_or_slice = Array | Slice [@@deriving show, ord]
 type pure_builtin_fun_id =
   | Return  (** The monadic return *)
   | Fail  (** The monadic fail *)
-  | Assert  (** Assertion *)
+  | Assert of A.assert_error
+      (** Assertion, failing with the given error: [massert b] for
+          [AssertionFailure], [massert_with e b] otherwise (in Lean; the other
+          backends have a single failure and extract every assertion to
+          [massert b]) *)
   | Loop of int
       (** A loop operator.
 

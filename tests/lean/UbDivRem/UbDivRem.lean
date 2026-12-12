@@ -42,7 +42,7 @@ axiom core.panicking.panic_const.panic_const_div_by_zero : Result Never
     Visibility: public -/
 def rem_into_vec
   (w : alloc.vec.Vec Std.U8) (p : Std.U8) : Result (alloc.vec.Vec Std.U8) := do
-  massert (¬ (5#u8 = 0#u8))
+  massert_with .divisionByZero (¬ (5#u8 = 0#u8))
   let (_, index_mut_back) ←
     alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Std.U8) w
       0#usize
@@ -54,7 +54,7 @@ def rem_into_vec
     Visibility: public -/
 def div_into_vec
   (w : alloc.vec.Vec Std.U8) (p : Std.U8) : Result (alloc.vec.Vec Std.U8) := do
-  massert (¬ (5#u8 = 0#u8))
+  massert_with .divisionByZero (¬ (5#u8 = 0#u8))
   let (_, index_mut_back) ←
     alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Std.U8) w
       0#usize
@@ -68,7 +68,7 @@ def rem_into_vec_signed
   (w : alloc.vec.Vec Std.I32) (p : Std.I32) (q : Std.I32) :
   Result (alloc.vec.Vec Std.I32)
   := do
-  massert (¬ (q = 0#i32))
+  massert_with .divisionByZero (¬ (q = 0#i32))
   let (_, index_mut_back) ←
     alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Std.I32) w
       1#usize
@@ -82,7 +82,7 @@ def div_into_vec_signed
   (w : alloc.vec.Vec Std.I32) (p : Std.I32) (q : Std.I32) :
   Result (alloc.vec.Vec Std.I32)
   := do
-  massert (¬ (q = 0#i32))
+  massert_with .divisionByZero (¬ (q = 0#i32))
   let (_, index_mut_back) ←
     alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Std.I32) w
       1#usize

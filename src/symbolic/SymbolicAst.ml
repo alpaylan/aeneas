@@ -161,7 +161,12 @@ type expr =
           The integer is the level of the sub-abstraction that we ended. *)
   | EvalGlobal of global_decl_id * generic_args * symbolic_value * expr
       (** Evaluate a global to a fresh symbolic value *)
-  | Assertion of (Contexts.eval_ctx[@opaque]) * bool * tvalue * expr
+  | Assertion of
+      (Contexts.eval_ctx[@opaque])
+      * (assert_error[@opaque])
+      * bool
+      * tvalue
+      * expr
       (** An assertion.
 
           The context is the evaluation context from after evaluating the

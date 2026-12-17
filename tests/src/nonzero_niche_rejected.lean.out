@@ -1,0 +1,5 @@
+[[92mInfo[39m ] Imported: tests/llbc/nonzero_niche_rejected.llbc
+[[91mError[39m] Invalid input for unop: transmute<core::option::Option<nonzero_niche_rejected::NotMax>> on u8
+Source: 'tests/src/nonzero_niche_rejected.rs', lines 17:13-17:36
+Compiler source: interp/InterpExpressions.ml, line 994
+

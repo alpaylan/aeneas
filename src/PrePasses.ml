@@ -3286,6 +3286,603 @@ let erase_box_global_allocator (crate : crate) : crate =
   in
   visitor#visit_crate () crate
 
+let operand_ty (op : operand) : ty =
+  match op with
+  | Copy (p, _) | Read p | Move p -> p.ty
+  | Constant c -> c.ty
+
+(** [ty] with every pattern type replaced by its base type, as
+    {!erase_pattern_types} does. *)
+let ty_erase_patterns (ty : ty) : ty =
+  let visitor =
+    object
+      inherit [_] map_ty as super
+
+      method! visit_ty env ty =
+        match super#visit_ty env ty with
+        | TPattern (base, _) -> base
+        | ty -> ty
+    end
+  in
+  visitor#visit_ty () ty
+
+exception Found_generic_var
+
+(** The visitor raising [Found_generic_var] on a type variable, a const generic
+    variable, a trait clause variable or [Self]. *)
+let generic_var_finder =
+  object
+    inherit [_] iter_statement
+    method! visit_TVar _ _ = raise Found_generic_var
+    method! visit_CVar _ _ = raise Found_generic_var
+    method! visit_Clause _ _ _ = raise Found_generic_var
+    method! visit_Self _ = raise Found_generic_var
+  end
+
+let mentions_generic_var (visit : unit -> 'a -> unit) (x : 'a) : bool =
+  try
+    visit () x;
+    false
+  with Found_generic_var -> true
+
+let ty_mentions_generic_var = mentions_generic_var generic_var_finder#visit_ty
+
+let generic_args_mention_generic_var =
+  mentions_generic_var generic_var_finder#visit_generic_args
+
+(** The pointer size of the crate's targets, if they all agree. *)
+let crate_ptr_size (crate : crate) : int option =
+  match crate.target_information with
+  | (_, info) :: rest
+    when List.for_all
+           (fun (_, (i : target_info)) ->
+             i.target_pointer_size = info.target_pointer_size)
+           rest -> Some info.target_pointer_size
+  | _ -> None
+
+(** If [ty] is a [#[repr(transparent)]] struct with a single field: the type of
+    that field, instantiated. *)
+let transparent_struct_field (crate : crate) (ty : ty) :
+    (type_decl_ref * ty) option =
+  match ty with
+  | TAdt ({ id; builtin = None; generics } as tref) -> (
+      match TypeDeclId.Map.find_opt id crate.type_decls with
+      | Some ({ kind = Struct [ _ ]; layout = _ :: _ as layouts; _ } as decl)
+        when List.for_all (fun (_, (l : layout)) -> l.repr.transparent) layouts
+        -> (
+          match
+            Substitute.type_decl_get_instantiated_field_types decl None generics
+          with
+          | [ field_ty ] -> Some (tref, field_ty)
+          | _ -> None)
+      | _ -> None)
+  | _ -> None
+
+(** Unfold the [#[repr(transparent)]] single-field structs around a type:
+    returns the wrappers, outermost first, and the type they wrap. *)
+let rec unwrap_transparent_structs (crate : crate) (ty : ty) :
+    (type_decl_ref * ty) list * ty =
+  match transparent_struct_field crate ty with
+  | Some (tref, field_ty) ->
+      let wrappers, base = unwrap_transparent_structs crate field_ty in
+      ((tref, ty) :: wrappers, base)
+  | None -> ([], ty)
+
+(** Is [0] the only value of [int_ty] that the pattern [pat] rejects? This is
+    the valid range of the niche types of [NonZero] ([u32 is 1..],
+    [i32 is ..=-1 | 1..]). *)
+let pattern_rejects_only_zero (ptr_size : int) (int_ty : integer_type)
+    (pat : type_pattern) : bool =
+  let rec ranges (pat : type_pattern) : (Z.t * Z.t) list option =
+    match pat with
+    | Range ({ kind = CInteger lo; _ }, { kind = CInteger hi; _ }) ->
+        Some [ (Scalars.get_val lo, Scalars.get_val hi) ]
+    | Range _ | NotNull -> None
+    | OrPattern pats ->
+        List.fold_left
+          (fun acc pat ->
+            match (acc, ranges pat) with
+            | Some acc, Some rs -> Some (acc @ rs)
+            | _ -> None)
+          (Some []) pats
+  in
+  match ranges pat with
+  | None -> false
+  | Some rs ->
+      let lowest = Scalars.scalar_min ptr_size int_ty in
+      let highest = Scalars.scalar_max ptr_size int_ty in
+      let rs = List.sort (fun (lo0, _) (lo1, _) -> Z.compare lo0 lo1) rs in
+      (* The ranges are disjoint, inside [lowest, highest], do not contain 0, and cover
+         all the values but one: they cover every value but 0. *)
+      let rec disjoint (rs : (Z.t * Z.t) list) =
+        match rs with
+        | (_, hi0) :: ((lo1, _) :: _ as rs) -> Z.lt hi0 lo1 && disjoint rs
+        | _ -> true
+      in
+      let size =
+        List.fold_left (fun n (lo, hi) -> Z.(n + hi - lo + one)) Z.zero rs
+      in
+      List.for_all
+        (fun (lo, hi) ->
+          Z.leq lowest lo && Z.leq lo hi && Z.leq hi highest
+          && not (Z.leq lo Z.zero && Z.leq Z.zero hi))
+        rs
+      && disjoint rs
+      && Z.equal size Z.(highest - lowest)
+
+(** Translate the transmutes whose result follows from the layout of their
+    types, after monomorphization:
+    - a [#[repr(transparent)]] single-field struct (possibly nested, possibly
+      around a pattern type) to the type it wraps: a projection on the field.
+      This is [NonZero::<u32>::get], from [NonZero<u32>] (a struct around
+      [NonZeroU32Inner], itself a struct around [u32 is 1..]) to [u32];
+    - an integer to [Option<W>], where [W] is such a wrapper around a pattern
+      type of the same integer which rejects only [0]: Rust guarantees that
+      [Option<W>] has the layout of the integer, with [0] for [None] (the "null
+      pointer optimization" of [core::option], for [NonZero] and the
+      [#[repr(transparent)]] structs around it). The transmute becomes
+      [if n == 0 { None } else { Some(W(n)) }]. This is [NonZero::<u32>::new].
+
+    The other transmutes are left as they are. This pass must run before
+    {!erase_pattern_types}: it reads the patterns. *)
+let lower_layout_transmutes (crate : crate) (f : fun_decl) : fun_decl =
+  match (f.body, crate_ptr_size crate) with
+  | StructuredBody body, Some ptr_size ->
+      let new_locals = ref [] in
+      let _, gen =
+        LocalId.mk_stateful_generator_starting_at_id
+          (LocalId.of_int (List.length body.locals.locals))
+      in
+      let fresh_local (name : string) (ty : ty) : place =
+        let local =
+          {
+            index = gen ();
+            local_ty = ty;
+            name = Some name;
+            span = f.item_meta.span;
+            is_mutable = true;
+            borrowck_constraints = [];
+            drop_flag_for = None;
+          }
+        in
+        new_locals := local :: !new_locals;
+        { kind = PlaceLocal local.index; ty }
+      in
+      let option_pattern = NameMatcher.parse_pattern "core::option::Option" in
+      (* The variants [None] (no field) and [Some] (one field) of an [Option] *)
+      let option_variants (ty : ty) =
+        match ty with
+        | TAdt
+            ({ id; builtin = None; generics = { types = [ some_ty ]; _ } } as
+             tref) -> (
+            match TypeDeclId.Map.find_opt id crate.type_decls with
+            | Some { kind = Enum [ v0; v1 ]; item_meta; _ }
+              when ExtractName.match_name crate option_pattern item_meta.name
+              -> (
+                match (v0.fields, v1.fields) with
+                | [], [ _ ] -> Some (tref, v0.id, v1.id, some_ty)
+                | [ _ ], [] -> Some (tref, v1.id, v0.id, some_ty)
+                | _ -> None)
+            | _ -> None)
+        | _ -> None
+      in
+      let mk_st span kind : statement =
+        { span; statement_id = StatementId.zero; kind; comments_before = [] }
+      in
+      let mk_block span statements : block =
+        { span; block_id = BlockId.zero; statements }
+      in
+      let bool_ty = TScalar TBool in
+      let mk_if span (cond : place) (then_ : statement list)
+          (else_ : statement list) : statement =
+        let data : switch_data =
+          {
+            scrutinee = SwitchValue (Move cond);
+            branches =
+              [ ({ kind = CBool false; ty = bool_ty }, BranchId.of_int 1) ];
+            fallback = Some (BranchId.of_int 0);
+          }
+        in
+        mk_st span (Switch (data, [ mk_block span then_; mk_block span else_ ]))
+      in
+      let lower (span : Meta.span) (dst : place) (tgt : ty) (op : operand) :
+          statement list option =
+        let src = operand_ty op in
+        (* A wrapper to the type it wraps *)
+        let unwrap () =
+          match (unwrap_transparent_structs crate src, op) with
+          | ((_ :: _ as wrappers), base), (Move p | Copy (p, _) | Read p)
+            when ty_erase_patterns base = tgt ->
+              (* The field of each wrapper has the type of the next one *)
+              let field_tys = List.map snd (List.tl wrappers) @ [ base ] in
+              let field (p : place) (field_ty : ty) : place =
+                {
+                  kind = PlaceProjection (p, Field (None, FieldId.zero));
+                  ty = field_ty;
+                }
+              in
+              let p = List.fold_left field p field_tys in
+              let op =
+                match op with
+                | Move _ -> Move p
+                | _ -> Read p
+              in
+              Some [ mk_st span (Assign (dst, Use (op, NoRetag))) ]
+          | _ -> None
+        in
+        (* An integer to an [Option] of a wrapper with niche 0 *)
+        let niche () =
+          match (src, option_variants tgt) with
+          | TScalar (TInteger int_ty), Some (option, none, some, some_ty) -> (
+              match unwrap_transparent_structs crate some_ty with
+              | wrappers, TPattern (TScalar (TInteger int_ty'), pat)
+                when int_ty' = int_ty
+                     && pattern_rejects_only_zero ptr_size int_ty pat ->
+                  let is_zero = fresh_local "is_zero" bool_ty in
+                  let zero : constant_expr =
+                    {
+                      kind =
+                        CInteger
+                          (match int_ty with
+                          | Signed i -> SignedInteger (i, Z.zero)
+                          | Unsigned u -> UnsignedInteger (u, Z.zero));
+                      ty = src;
+                    }
+                  in
+                  let reread =
+                    match op with
+                    | Move p | Copy (p, _) -> Read p
+                    | Read _ | Constant _ -> op
+                  in
+                  (* Wrap [op], innermost wrapper first *)
+                  let wrap (stmts, inner) (tref, ty) =
+                    let w = fresh_local "wrapped" ty in
+                    ( stmts
+                      @ [
+                          mk_st span
+                            (Assign
+                               ( w,
+                                 Aggregate
+                                   (AggregatedAdt (tref, None, None), [ inner ])
+                               ));
+                        ],
+                      Move w )
+                  in
+                  let wrap_stmts, wrapped =
+                    List.fold_left wrap ([], op) (List.rev wrappers)
+                  in
+                  let set variant args =
+                    mk_st span
+                      (Assign
+                         ( dst,
+                           Aggregate
+                             (AggregatedAdt (option, Some variant, None), args)
+                         ))
+                  in
+                  Some
+                    [
+                      mk_st span
+                        (Assign (is_zero, BinaryOp (Eq, reread, Constant zero)));
+                      mk_if span is_zero
+                        [ set none [] ]
+                        (wrap_stmts @ [ set some [ wrapped ] ]);
+                    ]
+              | _ -> None)
+          | _ -> None
+        in
+        match unwrap () with
+        | Some stmts -> Some stmts
+        | None -> niche ()
+      in
+      let update (st : statement) : statement list =
+        match st.kind with
+        | Assign (dst, UnaryOp (Cast (CastTransmute tgt), op)) -> (
+            match lower st.span dst tgt op with
+            | Some stmts -> stmts
+            | None -> [ st ])
+        | _ -> [ st ]
+      in
+      let body_body = map_statement update body.body in
+      if !new_locals = [] && body_body = body.body then f
+      else
+        let locals =
+          {
+            body.locals with
+            locals = body.locals.locals @ List.rev !new_locals;
+          }
+        in
+        { f with body = StructuredBody { body with body = body_body; locals } }
+  | _ -> f
+
+(** Monomorphize the generic functions with a transmute between types which
+    depend on their generic parameters, at the generic arguments the crate calls
+    them with, when {!lower_layout_transmutes} translates every transmute of the
+    instance.
+
+    The translation of a transmute depends on the layout of its types, which a
+    type parameter hides: [NonZero::<T>::new] transmutes [T] to
+    [Option<NonZero<T>>], which means [if n == 0 { None } else { Some(n) }] for
+    every integer [T], but no generic body states it. The instance
+    [NonZero::<u32>::new] is a copy of the function with its generics
+    substituted, named after its instantiated impl block
+    ([{NonZero<u32, NonZeroU32Inner>}::new]); the calls with these generic
+    arguments call it instead. A generic function which calls a monomorphized
+    function with arguments depending on its own parameters
+    ([NonZero::new_unchecked] calls [NonZero::new]) is monomorphized in the same
+    way. The generic functions stay, for their generic callers.
+
+    Only the methods of inherent impls whose generics are those of their impl
+    block, without region parameters, are monomorphized: the name of the
+    instance is the name of the method in the instantiated impl block. An
+    instance is kept when all its transmutes are translated and all its calls to
+    functions to monomorphize call instances. *)
+let monomorphize_layout_transmutes (crate : crate) : crate =
+  let is_generic (f : fun_decl) : bool =
+    f.generics.types <> []
+    || f.generics.const_generics <> []
+    || f.generics.trait_clauses <> []
+  in
+  (* Does the body of [f] have a transmute or a call which satisfies the
+     predicates? *)
+  let body_has (transmute : ty -> ty -> bool)
+      (call : fun_decl_id -> generic_args -> bool) (f : fun_decl) : bool =
+    let exception Found in
+    let visitor =
+      object
+        inherit [_] iter_statement as super
+
+        method! visit_rvalue env rv =
+          (match rv with
+          | UnaryOp (Cast (CastTransmute tgt), op)
+            when transmute (operand_ty op) tgt -> raise Found
+          | _ -> ());
+          super#visit_rvalue env rv
+
+        method! visit_call env c =
+          (match c.func with
+          | FnOpRegular { kind = Fun id; generics } when call id generics ->
+              raise Found
+          | _ -> ());
+          super#visit_call env c
+      end
+    in
+    match f.body with
+    | StructuredBody body -> (
+        try
+          visitor#visit_block () body.body;
+          false
+        with Found -> true)
+    | _ -> false
+  in
+  let to_monomorphize : FunDeclId.Set.t =
+    let select (pred : fun_decl -> bool) : FunDeclId.Set.t =
+      FunDeclId.Set.of_list
+        (FunDeclId.Map.fold
+           (fun id f ids -> if is_generic f && pred f then id :: ids else ids)
+           crate.fun_decls [])
+    in
+    let seeds =
+      select
+        (body_has
+           (fun src tgt ->
+             ty_mentions_generic_var src || ty_mentions_generic_var tgt)
+           (fun _ _ -> false))
+    in
+    let rec close (set : FunDeclId.Set.t) =
+      let set' =
+        select (fun f ->
+            FunDeclId.Set.mem f.def_id set
+            || body_has
+                 (fun _ _ -> false)
+                 (fun id generics ->
+                   FunDeclId.Set.mem id set
+                   && generic_args_mention_generic_var generics)
+                 f)
+      in
+      if FunDeclId.Set.cardinal set' = FunDeclId.Set.cardinal set then set
+      else close set'
+    in
+    close seeds
+  in
+  (* The name of a method of an inherent impl block, in the impl block
+     instantiated with [generics] *)
+  let instance_name (f : fun_decl) (generics : generic_args) : name option =
+    match List.rev f.item_meta.name with
+    | (PeIdent _ as method_name) :: PeImpl (ImplElemTy binder) :: rev_prefix
+      when generic_params_lengths binder.binder_params
+           = generic_params_lengths f.generics ->
+        let self_ty =
+          Substitute.apply_args_to_binder generics
+            Substitute.st_substitute_visitor#visit_ty binder
+        in
+        let impl =
+          PeImpl
+            (ImplElemTy
+               { binder_params = empty_generic_params; binder_value = self_ty })
+        in
+        Some (List.rev (method_name :: impl :: rev_prefix))
+    | _ -> None
+  in
+  let next_id =
+    ref
+      (1
+      + FunDeclId.Map.fold
+          (fun id _ m -> max m (FunDeclId.to_int id))
+          crate.fun_decls (-1))
+  in
+  (* The instances, in creation order (reversed) *)
+  let instances : fun_decl list ref = ref [] in
+  let instance_ids : (fun_decl_id * generic_args, fun_decl_id option) Hashtbl.t
+      =
+    Hashtbl.create 8
+  in
+  let rec instantiate (id : fun_decl_id) (generics : generic_args) :
+      fun_decl_id option =
+    match Hashtbl.find_opt instance_ids (id, generics) with
+    | Some inst -> inst
+    | None ->
+        (* An instance which calls itself is not monomorphized *)
+        Hashtbl.add instance_ids (id, generics) None;
+        let f = FunDeclId.Map.find id crate.fun_decls in
+        let inst =
+          match (f.body, instance_name f generics) with
+          | StructuredBody body, Some name when f.generics.regions = [] ->
+              let subst =
+                [%add_loc] Substitute.make_subst_from_generics
+                  (Some f.item_meta.span) f.generics generics Self
+              in
+              let body = Substitute.expr_body_substitute subst body in
+              let body = { body with body = redirect_calls body.body } in
+              let src =
+                match f.src with
+                | InherentImplFun self_ty ->
+                    InherentImplFun (Substitute.ty_substitute subst self_ty)
+                | src -> src
+              in
+              let inst =
+                {
+                  def_id = FunDeclId.of_int !next_id;
+                  item_meta = { f.item_meta with name };
+                  generics = empty_generic_params;
+                  signature =
+                    Substitute.st_substitute_visitor#visit_fun_sig subst
+                      f.signature;
+                  src;
+                  body = StructuredBody body;
+                }
+              in
+              let inst = lower_layout_transmutes crate inst in
+              if
+                body_has
+                  (fun src tgt ->
+                    ty_erase_patterns src <> ty_erase_patterns tgt)
+                  (fun id _ -> FunDeclId.Set.mem id to_monomorphize)
+                  inst
+              then None
+              else begin
+                incr next_id;
+                instances := inst :: !instances;
+                log#linfo
+                  (lazy
+                    ("monomorphized "
+                    ^ Print.name_to_string (Print.crate_to_fmt_env crate) name));
+                Some inst.def_id
+              end
+          | _ -> None
+        in
+        Hashtbl.replace instance_ids (id, generics) inst;
+        inst
+  (* Call the instances, where the generic arguments do not depend on generic
+     parameters *)
+  and redirect_calls (blk : block) : block =
+    let visitor =
+      object
+        inherit [_] map_statement as super
+
+        method! visit_call env c =
+          let c = super#visit_call env c in
+          match c.func with
+          | FnOpRegular { kind = Fun id; generics }
+            when FunDeclId.Set.mem id to_monomorphize
+                 && not (generic_args_mention_generic_var generics) -> (
+              match instantiate id generics with
+              | Some id ->
+                  {
+                    c with
+                    func =
+                      FnOpRegular
+                        { kind = Fun id; generics = empty_generic_args };
+                  }
+              | None -> c)
+          | _ -> c
+      end
+    in
+    visitor#visit_block () blk
+  in
+  let fun_decls =
+    FunDeclId.Map.map
+      (fun (f : fun_decl) ->
+        match f.body with
+        | StructuredBody body ->
+            {
+              f with
+              body =
+                StructuredBody { body with body = redirect_calls body.body };
+            }
+        | _ -> f)
+      crate.fun_decls
+  in
+  let instances = List.rev !instances in
+  if instances = [] then crate
+  else
+    let fun_decls =
+      FunDeclId.Map.of_list
+        (FunDeclId.Map.bindings fun_decls
+        @ List.map (fun (f : fun_decl) -> (f.def_id, f)) instances)
+    in
+    let item_names =
+      Meta.AnyDeclIdHashMap.of_list
+        (Meta.AnyDeclIdHashMap.bindings crate.item_names
+        @ List.map
+            (fun (f : fun_decl) -> (IdFun f.def_id, f.item_meta.name))
+            instances)
+    in
+    (* Each instance goes right after the last group it depends on (its
+       callers depend on the same declarations: the generic function and the
+       declarations of the generic arguments) *)
+    let declarations =
+      Option.map
+        (fun (groups : declaration_group list) ->
+          let group_of = Hashtbl.create 1024 in
+          List.iteri
+            (fun i g ->
+              List.iter
+                (fun id -> Hashtbl.replace group_of id i)
+                (declaration_group_to_list g))
+            groups;
+          let deps (f : fun_decl) : item_id list =
+            let deps = ref [] in
+            let visitor =
+              object
+                inherit [_] iter_crate
+                method! visit_type_decl_id _ i = deps := IdType i :: !deps
+                method! visit_fun_decl_id _ i = deps := IdFun i :: !deps
+                method! visit_global_decl_id _ i = deps := IdGlobal i :: !deps
+                method! visit_trait_decl_id _ i = deps := IdTraitDecl i :: !deps
+                method! visit_trait_impl_id _ i = deps := IdTraitImpl i :: !deps
+                method! visit_fun_source _ _ = ()
+              end
+            in
+            visitor#visit_fun_decl () f;
+            !deps
+          in
+          let anchors =
+            List.map
+              (fun (f : fun_decl) ->
+                let anchor =
+                  List.fold_left
+                    (fun a id ->
+                      if id = IdFun f.def_id then a
+                      else
+                        match Hashtbl.find_opt group_of id with
+                        | Some i -> max a i
+                        | None -> a)
+                    (-1) (deps f)
+                in
+                Hashtbl.replace group_of (IdFun f.def_id) anchor;
+                (anchor, FunGroup (NonRecGroup f.def_id)))
+              instances
+          in
+          let after (i : int) =
+            List.filter_map
+              (fun (a, g) -> if a = i then Some g else None)
+              anchors
+          in
+          after (-1) @ List.concat (List.mapi (fun i g -> g :: after i) groups))
+        crate.declarations
+    in
+    { crate with fun_decls; item_names; declarations }
+
 (** Replace every pattern type [T is pat] by its base type [T].
 
     A pattern type is representationally identical to its base type; the
@@ -3297,11 +3894,6 @@ let erase_box_global_allocator (crate : crate) : crate =
     A transmute between a pattern type and its base type becomes a transmute
     from a type to itself, which this pass also replaces by the identity. *)
 let erase_pattern_types (crate : crate) : crate =
-  let operand_ty (op : operand) : ty =
-    match op with
-    | Copy (p, _) | Read p | Move p -> p.ty
-    | Constant c -> c.ty
-  in
   let visitor =
     object
       inherit [_] map_crate as super
@@ -3322,6 +3914,14 @@ let erase_pattern_types (crate : crate) : crate =
 
 let apply_passes (crate : crate) : crate =
   (* Passes that apply to the whole crate *)
+  let crate = monomorphize_layout_transmutes crate in
+  let crate =
+    {
+      crate with
+      fun_decls =
+        FunDeclId.Map.map (lower_layout_transmutes crate) crate.fun_decls;
+    }
+  in
   let crate = erase_pattern_types crate in
   let crate =
     if !Config.keep_allocator then erase_box_global_allocator crate else crate

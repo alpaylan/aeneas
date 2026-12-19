@@ -66,6 +66,7 @@ package «tests» {}
 @[default_target] lean_lib FloatLibrary
 @[default_target] lean_lib FloatNan
 @[default_target] lean_lib FloatPlatform
+@[default_target] lean_lib FloatRecipeSmoke
 @[default_target] lean_lib FloatRem
 @[default_target] lean_lib FloatRobust
 @[default_target] lean_lib Floats
@@ -172,6 +173,7 @@ package «tests» {}
 @[default_target] lean_lib ScalarUnsignedAbs
 @[default_target] lean_lib SignedRem
 @[default_target] lean_lib Slices
+@[default_target] lean_lib StandardAxioms
 @[default_target] lean_lib Static
 @[default_target] lean_lib StepBy
 @[default_target] lean_lib StepOverflowing

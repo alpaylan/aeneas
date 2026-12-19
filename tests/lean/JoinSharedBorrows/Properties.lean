@@ -77,4 +77,11 @@ def items : List Int := (List.range 11).map fun i => (i : Int) - 5
 #guard bnds.all fun start => bnds.all fun «end» => items.all fun item =>
   (bounds_contain start.toI32 «end».toI32 (i32 item)).reducesTo (within start «end» item)
 
+/-! A range contains the items within its bounds, and is empty if it contains no item: its bounds
+are even, and the items in `-5, ..., 5` include the odd numbers between them -/
+#guard bnds.all fun start => bnds.all fun «end» =>
+  let r : Range := { start := start.toI32, «end» := «end».toI32 }
+  (items.all fun item => (range_contains r (i32 item)).reducesTo (within start «end» item)) &&
+  (range_is_empty r).reducesTo (!items.any fun item => within start «end» item)
+
 end join_shared_borrows

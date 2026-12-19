@@ -163,6 +163,97 @@ pub fn bounds_contain_tests() {
     assert!(bounds_contain(Bnd::Unbounded, Bnd::Included(&-3), &-3));
 }
 
+/// The bounds of a range, with the default methods of `core::ops::RangeBounds`.
+pub trait Bounds<T> {
+    fn start_bound(&self) -> Bnd<&T>;
+    fn end_bound(&self) -> Bnd<&T>;
+
+    /// `RangeBounds::contains`.
+    ///
+    /// The bounds are results of calls, which borrow from `self`. In the arm `Unbounded` the
+    /// result of the call holds no borrow, and the region of the call ends: the region abstraction
+    /// of the call, in the contexts of the two other arms, owns a region which ended in the joined
+    /// context.
+    fn contains<U>(&self, item: &U) -> bool
+    where
+        T: PartialOrd<U>,
+        U: PartialOrd<T>,
+    {
+        (match self.start_bound() {
+            Bnd::Included(start) => start <= item,
+            Bnd::Excluded(start) => start < item,
+            Bnd::Unbounded => true,
+        }) && (match self.end_bound() {
+            Bnd::Included(end) => item <= end,
+            Bnd::Excluded(end) => item < end,
+            Bnd::Unbounded => true,
+        })
+    }
+
+    /// `RangeBounds::is_empty`: a match on the pair of bounds.
+    fn is_empty(&self) -> bool
+    where
+        T: PartialOrd,
+    {
+        !match (self.start_bound(), self.end_bound()) {
+            (Bnd::Unbounded, _) | (_, Bnd::Unbounded) => true,
+            (Bnd::Included(start), Bnd::Excluded(end))
+            | (Bnd::Excluded(start), Bnd::Included(end))
+            | (Bnd::Excluded(start), Bnd::Excluded(end)) => start < end,
+            (Bnd::Included(start), Bnd::Included(end)) => start <= end,
+        }
+    }
+}
+
+/// A range given by its two bounds.
+pub struct Range {
+    pub start: Bnd<i32>,
+    pub end: Bnd<i32>,
+}
+
+impl Bounds<i32> for Range {
+    fn start_bound(&self) -> Bnd<&i32> {
+        bnd_as_ref(&self.start)
+    }
+    fn end_bound(&self) -> Bnd<&i32> {
+        bnd_as_ref(&self.end)
+    }
+}
+
+pub fn range_contains(r: &Range, item: i32) -> bool {
+    r.contains(&item)
+}
+
+pub fn range_is_empty(r: &Range) -> bool {
+    r.is_empty()
+}
+
+#[verify::test]
+pub fn range_tests() {
+    let r = Range {
+        start: Bnd::Included(0),
+        end: Bnd::Excluded(2),
+    };
+    assert!(!range_contains(&r, -1));
+    assert!(range_contains(&r, 0));
+    assert!(range_contains(&r, 1));
+    assert!(!range_contains(&r, 2));
+    assert!(!range_is_empty(&r));
+    let r = Range {
+        start: Bnd::Excluded(0),
+        end: Bnd::Included(0),
+    };
+    assert!(!range_contains(&r, 0));
+    assert!(range_is_empty(&r));
+    let r = Range {
+        start: Bnd::Unbounded,
+        end: Bnd::Included(-3),
+    };
+    assert!(range_contains(&r, -3));
+    assert!(!range_contains(&r, -2));
+    assert!(!range_is_empty(&r));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -230,6 +321,14 @@ mod tests {
         after_start && before_end
     }
 
+    fn bnd_copy(b: &Bnd<i32>) -> Bnd<i32> {
+        match b {
+            Bnd::Included(x) => Bnd::Included(*x),
+            Bnd::Excluded(x) => Bnd::Excluded(*x),
+            Bnd::Unbounded => Bnd::Unbounded,
+        }
+    }
+
     /// The closed forms of the functions, on small domains (checked on the translation by the
     /// `#guard`s of `tests/lean/JoinSharedBorrows/Properties.lean`).
     #[test]
@@ -268,6 +367,21 @@ mod tests {
                     let e = bnd_as_ref(&end);
                     assert_eq!(bounds_contain(s, e, &item), within(&start, &end, item));
                 }
+            }
+        }
+        // A range contains the items within its bounds, and is empty if it contains no item: its
+        // bounds are even, and the items in `-5..=5` include the odd numbers between them
+        for start in bnds() {
+            for end in bnds() {
+                let r = Range {
+                    start: bnd_copy(&start),
+                    end: bnd_copy(&end),
+                };
+                for item in -5..=5 {
+                    assert_eq!(range_contains(&r, item), within(&start, &end, item));
+                }
+                let empty = !(-5..=5).any(|i| within(&start, &end, i));
+                assert_eq!(range_is_empty(&r), empty);
             }
         }
     }

@@ -2385,6 +2385,80 @@ let abs_demote_static (abs : abs) (rid : RegionId.id) : abs =
   let owned = RegionSet.add r (RegionSet.remove RStatic abs.regions.owned) in
   { abs with regions = { owned } }
 
+(** Choose the region into which we merge the (non-static) regions [regions]
+    owned by the abstraction [abs_id] resulting from a merge (see
+    {!merge_into_first_abstraction}).
+
+    We substitute this region for the other ones in the whole context: this must
+    not change which values have ended regions (and are thus treated as
+    containing bottoms, see {!InterpUtils.bottom_in_value}), at least not in an
+    unsound way.
+
+    The regions of a merged abstraction may have ended in a joined context: the
+    set of ended regions of a join is the union of the ended regions of the
+    joined contexts (see {!InterpJoin.join_ctxs}), while an abstraction coming
+    from only one of the contexts may own a region which ended in the other one.
+    For instance, in:
+    {[
+      // The region abstraction of the call owns the region of its result
+      let b = match f(x) {
+        Bound::Included(s) => *s, // the result still borrows from the region
+        Bound::Excluded(_) => 0,  // same
+        Bound::Unbounded => 1,    // the result holds no borrow: the region ends
+      };
+    ]}
+    the region abstraction of the call comes from the contexts of the first two
+    branches, and owns a region which ended in the context of the third one. The
+    join of the result of the call is a fresh symbolic value with fresh regions,
+    whose region abstraction is merged with the region abstraction of the call
+    (see [tests/src/join_shared_borrows.rs]).
+    - Picking a region which ended makes the values which mention the live
+      regions unusable: this is sound, but loses precision. Above, the joined
+      result becomes unusable, and the contexts of the branches then do not
+      match the joined context.
+    - Picking a live region makes the values which mention the ended regions
+      usable again. This is unsound if some of them are outside of the
+      abstraction, for instance a symbolic value which appears in all the
+      contexts and whose region ended in one of them. Otherwise only the
+      projections of the abstraction mention the ended regions, and the region
+      abstraction itself is live. The values the join introduces are live in all
+      the joined contexts: the join fails on the values which contain bottoms or
+      ended regions (see {!InterpMatchCtxs}).
+
+    We thus pick a region which didn't end if the ended regions don't appear in
+    the context outside of the abstraction, and a region which ended otherwise.
+    In both cases we pick the region with the smallest id. Note that we only
+    substitute the regions in the environment: the regions we don't pick remain
+    in the set of ended regions, and appear nowhere. *)
+let pick_merged_abs_region (ctx : eval_ctx) (abs_id : AbsId.id)
+    (regions : RegionId.Set.t) : RegionId.id =
+  let ended = RegionId.Set.inter regions ctx.ended_regions in
+  let live = RegionId.Set.diff regions ctx.ended_regions in
+  if RegionId.Set.is_empty ended || RegionId.Set.is_empty live then
+    RegionId.Set.min_elt regions
+  else
+    let ended_appear_outside_abs =
+      let visitor =
+        object
+          inherit [_] iter_env as super
+
+          method! visit_abs env abs =
+            if abs.abs_id = abs_id then () else super#visit_abs env abs
+
+          method! visit_RVar _ var =
+            match var with
+            | Free rid when RegionId.Set.mem rid ended -> raise Utils.Found
+            | _ -> ()
+        end
+      in
+      try
+        visitor#visit_env () ctx.env;
+        false
+      with Utils.Found -> true
+    in
+    if ended_appear_outside_abs then RegionId.Set.min_elt ended
+    else RegionId.Set.min_elt live
+
 let merge_into_first_abstraction (span : Meta.span) (abs_kind : abs_kind)
     ~(can_end : bool) ~(with_abs_conts : bool)
     (merge_funs : merge_duplicates_funcs option) (ctx : eval_ctx)
@@ -2436,11 +2510,12 @@ let merge_into_first_abstraction (span : Meta.span) (abs_kind : abs_kind)
   let ctx = fst (ctx_subst_abs span ctx abs_id0 nabs) in
   let ctx = fst (ctx_remove_abs span ctx abs_id1) in
 
-  (* Merge all the regions from the abstraction into one (the first - i.e., the
-     one with the smallest id). Note that we need to do this in the whole
-     environment, as those regions may be referenced as ancestor regions by
-     the other abstractions, and may be present in symbolic values, etc. (this
-     is not the case if there are no nested borrows, but we anticipate).
+  (* Merge all the regions from the abstraction into one (see
+     {!pick_merged_abs_region} for the choice of this region). Note that we need
+     to do this in the whole environment, as those regions may be referenced as
+     ancestor regions by the other abstractions, and may be present in symbolic
+     values, etc. (this is not the case if there are no nested borrows, but we
+     anticipate).
 
      If the abstraction owns the static region, we merge all its regions into
      the static region (the abstraction then only owns the static region).
@@ -2457,8 +2532,7 @@ let merge_into_first_abstraction (span : Meta.span) (abs_kind : abs_kind)
       RegionId.Set.cardinal regions <= 1
     then ctx
     else
-      (* Pick the first region id (this is the smallest) *)
-      let rid = RegionId.Set.min_elt regions in
+      let rid = pick_merged_abs_region ctx nabs.abs_id regions in
       let rids = RegionId.Set.remove rid regions in
       ctx_merge_regions ctx rid rids
   in

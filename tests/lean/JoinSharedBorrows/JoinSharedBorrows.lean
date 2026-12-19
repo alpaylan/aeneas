@@ -508,4 +508,174 @@ def bounds_contain_tests : Result Unit := do
 /- Unit test for [join_shared_borrows::bounds_contain_tests] -/
 #guard (bounds_contain_tests).reducesTo ()
 
+/-- Trait declaration: [join_shared_borrows::Bounds]
+    Source: 'tests/src/join_shared_borrows.rs', lines 167:0-206:1
+    Visibility: public -/
+structure Bounds (Self : Type _) (T : Type _) where
+  start_bound : Self → Result (Bnd T)
+  end_bound : Self → Result (Bnd T)
+  contains : forall {U : Type} (corecmpPartialOrdInst : core.cmp.PartialOrd T
+    U) (corecmpPartialOrdInst1 : core.cmp.PartialOrd U T), Self → U →
+    Result Bool
+  is_empty : forall (corecmpPartialOrdInst : core.cmp.PartialOrd T T), Self →
+    Result Bool
+
+/-- [join_shared_borrows::Bounds::contains]:
+    Source: 'tests/src/join_shared_borrows.rs', lines 177:4-191:5
+    Visibility: public -/
+@[trait_default]
+def Bounds.contains.default
+  {Self : Type _} {T : Type _} {U : Type _} (BoundsInst : Bounds Self T)
+  (corecmpPartialOrdInst : core.cmp.PartialOrd T U) (corecmpPartialOrdInst1 :
+  core.cmp.PartialOrd U T) (self : Self) (item : U) :
+  Result Bool
+  := do
+  let b ← BoundsInst.start_bound self
+  let b1 ←
+    match b with
+    | Bnd.Included start =>
+      core.cmp.impls.PartialOrdShared.le corecmpPartialOrdInst start item
+    | Bnd.Excluded start =>
+      core.cmp.impls.PartialOrdShared.lt corecmpPartialOrdInst start item
+    | Bnd.Unbounded => ok true
+  if b1
+  then
+    let b2 ← BoundsInst.end_bound self
+    match b2 with
+    | Bnd.Included «end» =>
+      core.cmp.impls.PartialOrdShared.le corecmpPartialOrdInst1 item «end»
+    | Bnd.Excluded «end» =>
+      core.cmp.impls.PartialOrdShared.lt corecmpPartialOrdInst1 item «end»
+    | Bnd.Unbounded => ok true
+  else ok false
+
+/-- [join_shared_borrows::Bounds::is_empty]:
+    Source: 'tests/src/join_shared_borrows.rs', lines 194:4-205:5
+    Visibility: public -/
+@[trait_default]
+def Bounds.is_empty.default
+  {Self : Type _} {T : Type _} (BoundsInst : Bounds Self T)
+  (corecmpPartialOrdInst : core.cmp.PartialOrd T T) (self : Self) :
+  Result Bool
+  := do
+  let b ← BoundsInst.start_bound self
+  let b1 ← BoundsInst.end_bound self
+  let b2 ←
+    match b with
+    | Bnd.Included start =>
+      match b1 with
+      | Bnd.Included «end» =>
+        core.cmp.impls.PartialOrdShared.le corecmpPartialOrdInst start «end»
+      | Bnd.Excluded «end» =>
+        core.cmp.impls.PartialOrdShared.lt corecmpPartialOrdInst start «end»
+      | Bnd.Unbounded => ok true
+    | Bnd.Excluded start =>
+      match b1 with
+      | Bnd.Included «end» =>
+        core.cmp.impls.PartialOrdShared.lt corecmpPartialOrdInst start «end»
+      | Bnd.Excluded «end» =>
+        core.cmp.impls.PartialOrdShared.lt corecmpPartialOrdInst start «end»
+      | Bnd.Unbounded => ok true
+    | Bnd.Unbounded => ok true
+  ok (¬ b2)
+
+/-- [join_shared_borrows::Range]
+    Source: 'tests/src/join_shared_borrows.rs', lines 209:0-212:1
+    Visibility: public -/
+structure Range where
+  start : Bnd Std.I32
+  «end» : Bnd Std.I32
+
+/-- [join_shared_borrows::{impl join_shared_borrows::Bounds<i32> for join_shared_borrows::Range}::end_bound]:
+    Source: 'tests/src/join_shared_borrows.rs', lines 218:4-220:5
+    Visibility: public -/
+def Range.Insts.Join_shared_borrowsBoundsI32.end_bound
+  (self : Range) : Result (Bnd Std.I32) := do
+  bnd_as_ref self.end
+
+/-- [join_shared_borrows::{impl join_shared_borrows::Bounds<i32> for join_shared_borrows::Range}::start_bound]:
+    Source: 'tests/src/join_shared_borrows.rs', lines 215:4-217:5
+    Visibility: public -/
+def Range.Insts.Join_shared_borrowsBoundsI32.start_bound
+  (self : Range) : Result (Bnd Std.I32) := do
+  bnd_as_ref self.start
+
+/-- Trait implementation: [join_shared_borrows::{impl join_shared_borrows::Bounds<i32> for join_shared_borrows::Range}]
+    Source: 'tests/src/join_shared_borrows.rs', lines 214:0-221:1 -/
+@[reducible]
+impl_def Range.Insts.Join_shared_borrowsBoundsI32 : Bounds Range Std.I32 := {
+  start_bound := Range.Insts.Join_shared_borrowsBoundsI32.start_bound
+  end_bound := Range.Insts.Join_shared_borrowsBoundsI32.end_bound
+  contains := fun {U : Type} (corecmpPartialOrdI32PInst : core.cmp.PartialOrd
+    Std.I32 U) (corecmpPartialOrdPI32Inst : core.cmp.PartialOrd U Std.I32) =>
+    Bounds.contains.default Range.Insts.Join_shared_borrowsBoundsI32
+    corecmpPartialOrdI32PInst corecmpPartialOrdPI32Inst
+  is_empty := fun (corecmpPartialOrdI32I32Inst : core.cmp.PartialOrd Std.I32
+    Std.I32) => Bounds.is_empty.default
+    Range.Insts.Join_shared_borrowsBoundsI32 corecmpPartialOrdI32I32Inst
+}
+
+/-- [join_shared_borrows::range_contains]:
+    Source: 'tests/src/join_shared_borrows.rs', lines 223:0-225:1
+    Visibility: public -/
+def range_contains (r : Range) (item : Std.I32) : Result Bool := do
+  Bounds.contains.default Range.Insts.Join_shared_borrowsBoundsI32
+    core.cmp.PartialOrdI32 core.cmp.PartialOrdI32 r item
+
+/-- [join_shared_borrows::range_is_empty]:
+    Source: 'tests/src/join_shared_borrows.rs', lines 227:0-229:1
+    Visibility: public -/
+def range_is_empty (r : Range) : Result Bool := do
+  Bounds.is_empty.default Range.Insts.Join_shared_borrowsBoundsI32
+    core.cmp.PartialOrdI32 r
+
+/-- [join_shared_borrows::range_tests]:
+    Source: 'tests/src/join_shared_borrows.rs', lines 232:0-255:1
+    Visibility: public -/
+def range_tests : Result Unit := do
+  let b ←
+    range_contains
+      { start := (Bnd.Included 0#i32), «end» := (Bnd.Excluded 2#i32) }
+      (-1)#i32
+  massert (¬ b)
+  let b1 ←
+    range_contains
+      { start := (Bnd.Included 0#i32), «end» := (Bnd.Excluded 2#i32) } 0#i32
+  massert b1
+  let b2 ←
+    range_contains
+      { start := (Bnd.Included 0#i32), «end» := (Bnd.Excluded 2#i32) } 1#i32
+  massert b2
+  let b3 ←
+    range_contains
+      { start := (Bnd.Included 0#i32), «end» := (Bnd.Excluded 2#i32) } 2#i32
+  massert (¬ b3)
+  let b4 ←
+    range_is_empty
+      { start := (Bnd.Included 0#i32), «end» := (Bnd.Excluded 2#i32) }
+  massert (¬ b4)
+  let b5 ←
+    range_contains
+      { start := (Bnd.Excluded 0#i32), «end» := (Bnd.Included 0#i32) } 0#i32
+  massert (¬ b5)
+  let b6 ←
+    range_is_empty
+      { start := (Bnd.Excluded 0#i32), «end» := (Bnd.Included 0#i32) }
+  massert b6
+  let b7 ←
+    range_contains
+      { start := Bnd.Unbounded, «end» := (Bnd.Included (-3)#i32) } (-3)#i32
+  massert b7
+  let b8 ←
+    range_contains
+      { start := Bnd.Unbounded, «end» := (Bnd.Included (-3)#i32) } (-2)#i32
+  massert (¬ b8)
+  let b9 ←
+    range_is_empty
+      { start := Bnd.Unbounded, «end» := (Bnd.Included (-3)#i32) }
+  massert (¬ b9)
+
+/- Unit test for [join_shared_borrows::range_tests] -/
+#guard (range_tests).reducesTo ()
+
 end join_shared_borrows

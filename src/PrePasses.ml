@@ -3320,8 +3320,207 @@ let erase_pattern_types (crate : crate) : crate =
   in
   visitor#visit_crate () crate
 
+(** Is a function replaced by a model of the backend library (see
+    {!ExtractBuiltin})? The initializer of a global is if its global is. *)
+let fun_is_replaced_by_model (crate : crate) (mctx : Charon.NameMatcher.ctx)
+    (d : fun_decl) : bool =
+  let open ExtractBuiltin in
+  match fun_decl_global_initializer d with
+  | Some global -> (
+      match GlobalDeclId.Map.find_opt global.id crate.global_decls with
+      | Some g ->
+          NameMatcherMap.mem mctx g.item_meta.name (builtin_globals_map ())
+      | None -> false)
+  | None -> NameMatcherMap.mem mctx d.item_meta.name (builtin_funs_map ())
+
+(** The items that the declaration of an item uses. *)
+let item_uses (crate : crate) (id : item_id) : Meta.AnyDeclIdSet.t =
+  let uses = ref Meta.AnyDeclIdSet.empty in
+  let add id = uses := Meta.AnyDeclIdSet.add id !uses in
+  let visitor =
+    object
+      inherit [_] iter_crate
+      method! visit_type_decl_id _ id = add (IdType id)
+      method! visit_fun_decl_id _ id = add (IdFun id)
+      method! visit_global_decl_id _ id = add (IdGlobal id)
+      method! visit_trait_decl_id _ id = add (IdTraitDecl id)
+      method! visit_trait_impl_id _ id = add (IdTraitImpl id)
+
+      (* The names are only printed *)
+      method! visit_item_meta _ _ = ()
+    end
+  in
+  (match id with
+  | IdType id ->
+      Option.iter
+        (visitor#visit_type_decl ())
+        (TypeDeclId.Map.find_opt id crate.type_decls)
+  | IdFun id ->
+      Option.iter
+        (visitor#visit_fun_decl ())
+        (FunDeclId.Map.find_opt id crate.fun_decls)
+  | IdGlobal id ->
+      Option.iter
+        (visitor#visit_global_decl ())
+        (GlobalDeclId.Map.find_opt id crate.global_decls)
+  | IdTraitDecl id ->
+      Option.iter
+        (visitor#visit_trait_decl ())
+        (TraitDeclId.Map.find_opt id crate.trait_decls)
+  | IdTraitImpl id ->
+      Option.iter
+        (visitor#visit_trait_impl ())
+        (TraitImplId.Map.find_opt id crate.trait_impls));
+  !uses
+
+(** Keep the items of a declaration group which satisfy [keep]; [None] if none
+    does. *)
+let filter_declaration_group (keep : item_id -> bool) (g : declaration_group) :
+    declaration_group option =
+  let filter :
+      'a.
+      ('a -> item_id) -> 'a g_declaration_group -> 'a g_declaration_group option
+      =
+   fun to_item g ->
+    match g with
+    | NonRecGroup id -> if keep (to_item id) then Some g else None
+    | RecGroup ids -> (
+        match List.filter (fun id -> keep (to_item id)) ids with
+        | [] -> None
+        | ids -> Some (RecGroup ids))
+  in
+  match g with
+  | TypeGroup g ->
+      Option.map (fun g -> TypeGroup g) (filter (fun id -> IdType id) g)
+  | FunGroup g ->
+      Option.map (fun g -> FunGroup g) (filter (fun id -> IdFun id) g)
+  | GlobalGroup g ->
+      Option.map (fun g -> GlobalGroup g) (filter (fun id -> IdGlobal id) g)
+  | TraitDeclGroup g ->
+      Option.map
+        (fun g -> TraitDeclGroup g)
+        (filter (fun id -> IdTraitDecl id) g)
+  | TraitImplGroup g ->
+      Option.map
+        (fun g -> TraitImplGroup g)
+        (filter (fun id -> IdTraitImpl id) g)
+  | MixedGroup g -> Option.map (fun g -> MixedGroup g) (filter (fun id -> id) g)
+
+(** Drop the bodies of the items that models replace, and the declarations that
+    only these bodies use.
+
+    Aeneas replaces the functions and globals whose names match a builtin entry
+    by models of the backend library (see {!ExtractBuiltin}), and never extracts
+    their translation. With Charon's [--extract-opaque-bodies], the crate still
+    contains their bodies, and the items that these bodies use. This pass makes
+    the replaced items opaque, and removes from the declarations to translate
+    the items that the crate uses only through them:
+    - the analysis of the functions ({!FunsAnalysis}) then takes the effects of
+      a replaced function (can it fail, diverge, ...) from its model, not from a
+      body that the translation does not use: the model of [f64::abs] cannot
+      fail, while its body calls an intrinsic which can;
+    - Aeneas does not translate what only the models make unused, which would
+      otherwise be listed as missing external definitions, or fail to translate:
+      the body of [f32::to_bits] is a [transmute], and the body of [f64::abs]
+      reaches the default methods of [PartialOrd].
+
+    Charon does not record the items it started from, so the items kept are
+    those reachable, without going through a dropped body, from the crate's own
+    items and from the declaration groups that no other group uses (the items
+    Charon started from are among those). *)
+let drop_bodies_replaced_by_models (crate : crate) : crate =
+  let mctx = Charon.NameMatcher.ctx_from_crate crate in
+  let replaced =
+    FunDeclId.Map.filter
+      (fun _ (d : fun_decl) ->
+        has_body d.body && fun_is_replaced_by_model crate mctx d)
+      crate.fun_decls
+  in
+  match crate.declarations with
+  | None -> crate
+  | Some _ when FunDeclId.Map.is_empty replaced -> crate
+  | Some declarations ->
+      let opaque_crate =
+        {
+          crate with
+          fun_decls =
+            FunDeclId.Map.map
+              (fun (d : fun_decl) ->
+                if FunDeclId.Map.mem d.def_id replaced then
+                  { d with body = OpaqueBody }
+                else d)
+              crate.fun_decls;
+        }
+      in
+      (* The groups which another group uses *)
+      let group_of = Hashtbl.create 1024 in
+      List.iteri
+        (fun i g ->
+          List.iter
+            (fun id -> Hashtbl.replace group_of id i)
+            (declaration_group_to_list g))
+        declarations;
+      let used_groups = Hashtbl.create 1024 in
+      Hashtbl.iter
+        (fun id i ->
+          Meta.AnyDeclIdSet.iter
+            (fun used ->
+              match Hashtbl.find_opt group_of used with
+              | Some j when j <> i -> Hashtbl.replace used_groups j ()
+              | _ -> ())
+            (item_uses crate id))
+        group_of;
+      (* The items reachable from the roots without going through a dropped
+         body *)
+      let is_local id =
+        match crate_get_item_meta crate id with
+        | Some meta -> meta.is_local
+        | None -> false
+      in
+      let reachable = ref Meta.AnyDeclIdSet.empty in
+      let rec reach id =
+        if not (Meta.AnyDeclIdSet.mem id !reachable) then begin
+          reachable := Meta.AnyDeclIdSet.add id !reachable;
+          Meta.AnyDeclIdSet.iter reach (item_uses opaque_crate id)
+        end
+      in
+      Hashtbl.iter
+        (fun id i ->
+          if is_local id || not (Hashtbl.mem used_groups i) then reach id)
+        group_of;
+      let keep id = Meta.AnyDeclIdSet.mem id !reachable in
+      let dropped =
+        List.filter
+          (fun id -> not (keep id))
+          (List.of_seq (Hashtbl.to_seq_keys group_of))
+      in
+      log#linfo
+        (lazy
+          (Printf.sprintf
+             "%d items are replaced by models: their bodies are not \
+              translated, nor the %d declarations that only these bodies use"
+             (FunDeclId.Map.cardinal replaced)
+             (List.length dropped)));
+      [%ldebug
+        let env = Print.crate_to_fmt_env crate in
+        "The declarations that only the bodies of the items replaced by models \
+         use:\n"
+        ^ String.concat "\n"
+            (List.map
+               (fun id ->
+                 match crate_get_item_meta crate id with
+                 | Some meta -> Print.name_to_string env meta.name
+                 | None -> show_item_id id)
+               dropped)];
+      {
+        opaque_crate with
+        declarations =
+          Some (List.filter_map (filter_declaration_group keep) declarations);
+      }
+
 let apply_passes (crate : crate) : crate =
   (* Passes that apply to the whole crate *)
+  let crate = drop_bodies_replaced_by_models crate in
   let crate = erase_pattern_types crate in
   let crate =
     if !Config.keep_allocator then erase_box_global_allocator crate else crate

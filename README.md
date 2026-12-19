@@ -177,6 +177,10 @@ which provides information about those models.
 
 Aeneas maps every item whose name matches one of its builtin models to that model, even when
 the crate contains the item's body (for instance with Charon's `--extract-opaque-bodies`).
+A function or a global mapped to a model is translated without its body: the analysis of its
+effects (can it fail, diverge, ...) comes from the model, and the items that only its body uses
+are not translated (they are neither listed as missing external definitions nor reported as
+errors).
 The option `-no-builtin FILTER` (which can be repeated) turns this off for the builtins that
 `FILTER` selects: the matching items are then translated like the crate's own items, from
 their bodies, or as external definitions if they have none.

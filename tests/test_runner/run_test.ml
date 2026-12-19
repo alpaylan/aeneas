@@ -131,9 +131,7 @@ let run_charon (env : runner_env) (case : Input.t) =
   match case.kind with
   | SingleFile ->
       let args =
-        [
-          env.charon_path; "rustc"; "--dest-file"; llbc_name;
-        ]
+        [ env.charon_path; "rustc"; "--dest-file"; llbc_name ]
         @ preset @ case.charon_options
         @ [
             "--";
@@ -160,16 +158,9 @@ let run_charon (env : runner_env) (case : Input.t) =
       in
       if generate then (
         let args =
-          [
-            env.charon_path;
-            "cargo";
-          ]
+          [ env.charon_path; "cargo" ]
           @ preset
-          @ [
-            "--rustc-arg=--allow=unused";
-            "--dest-file";
-            llbc_name;
-          ]
+          @ [ "--rustc-arg=--allow=unused"; "--dest-file"; llbc_name ]
         in
         let args = List.append args case.charon_options in
         (* Run Charon inside the crate *)

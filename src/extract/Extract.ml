@@ -2775,8 +2775,7 @@ let extract_global_decl (ctx : extraction_ctx) (fmt : F.formatter)
     simplified for readability, and two clauses can simplify to the same name:
     [trait ZeroablePrimitive: Copy where Self::NonZeroInner: Copy] has two
     parent clauses named after [Copy]. *)
-let disambiguate_field_names (names : ('a * string) list) : ('a * string) list
-    =
+let disambiguate_field_names (names : ('a * string) list) : ('a * string) list =
   let taken = ref StringSet.empty in
   List.map
     (fun (id, name) ->

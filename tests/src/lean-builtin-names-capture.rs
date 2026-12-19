@@ -36,7 +36,11 @@ impl Outcome {
     }
 
     pub fn checked(x: u32) -> Outcome {
-        if x > 10 { Outcome::fail() } else { Outcome::Good(x + 1) }
+        if x > 10 {
+            Outcome::fail()
+        } else {
+            Outcome::Good(x + 1)
+        }
     }
 }
 

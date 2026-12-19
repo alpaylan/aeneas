@@ -210,8 +210,8 @@ let warn_opt_span (file : string) (line : int) (span : Meta.span option)
 let warn (file : string) (line : int) (span : Meta.span) (msg : string) =
   warn_opt_span file line (Some span) msg
 
-(** Run [f] without saving or printing the errors and warnings it reports: for
-    a computation which is run a second time, after a first run reported them. *)
+(** Run [f] without saving or printing the errors and warnings it reports: for a
+    computation which is run a second time, after a first run reported them. *)
 let with_reports_muted (f : unit -> 'a) : 'a =
   let muted = !reports_muted in
   reports_muted := true;

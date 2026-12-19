@@ -22,11 +22,21 @@ pub fn bytes(x: f32) -> [u8; 4] {
 }
 
 pub fn consts() -> (f64, f64, u32, i32) {
-    (core::f64::consts::PI, f64::NAN, f64::MANTISSA_DIGITS, f64::MIN_EXP)
+    (
+        core::f64::consts::PI,
+        f64::NAN,
+        f64::MANTISSA_DIGITS,
+        f64::MIN_EXP,
+    )
 }
 
 pub fn predicates(x: f64) -> (bool, bool, Option<Ordering>, Ordering) {
-    (x.is_nan(), x.is_sign_negative(), x.partial_cmp(&0.0), x.total_cmp(&0.0))
+    (
+        x.is_nan(),
+        x.is_sign_negative(),
+        x.partial_cmp(&0.0),
+        x.total_cmp(&0.0),
+    )
 }
 
 pub fn generic_add<T: core::ops::Add<Output = T> + Copy>(x: T, y: T) -> T {

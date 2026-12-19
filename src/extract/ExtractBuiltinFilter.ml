@@ -9,9 +9,9 @@
     their body if they have one, and as opaque definitions otherwise. A
     [-builtin FILTER] option puts back the entries that [FILTER] selects among
     those removed by the filters before it: for each entry, the last filter
-    which selects it decides. For instance [-no-builtin core::* -builtin
-    core::mem::replace] translates [core] from its source except
-    [core::mem::replace].
+    which selects it decides. For instance
+    [-no-builtin core::* -builtin core::mem::replace] translates [core] from its
+    source except [core::mem::replace].
 
     A filter is a name pattern ({!Charon.NameMatcher}), optionally followed by
     [::*]:

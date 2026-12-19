@@ -70,7 +70,7 @@ def nonzero_get (x : Std.U32) : Result Std.U32 := do
   ok x
 
 /-- [mir_lowered_ops::nonzero_new]:
-    Source: 'tests/src/mir_lowered_ops.rs', lines 43:0-45:1
+    Source: 'tests/src/mir_lowered_ops.rs', lines 43:0-49:1
     Visibility: public -/
 def nonzero_new (x : Std.U32) : Result (Option Std.U32) := do
   if x = 0#u32
@@ -78,7 +78,7 @@ def nonzero_new (x : Std.U32) : Result (Option Std.U32) := do
   else ok (some x)
 
 /-- [mir_lowered_ops::is]:
-    Source: 'tests/src/mir_lowered_ops.rs', lines 47:0-53:1 -/
+    Source: 'tests/src/mir_lowered_ops.rs', lines 51:0-57:1 -/
 def is (o : Ordering) (expected : Std.I8) : Result Bool := do
   match o with
   | Ordering.lt => ok (expected = (-1)#i8)
@@ -86,7 +86,7 @@ def is (o : Ordering) (expected : Std.I8) : Result Bool := do
   | Ordering.gt => ok (expected = 1#i8)
 
 /-- [mir_lowered_ops::test_mir_lowered_ops]:
-    Source: 'tests/src/mir_lowered_ops.rs', lines 56:0-77:1
+    Source: 'tests/src/mir_lowered_ops.rs', lines 60:0-81:1
     Visibility: public -/
 def test_mir_lowered_ops : Result Unit := do
   let o ← cmp_u32 1#u32 2#u32

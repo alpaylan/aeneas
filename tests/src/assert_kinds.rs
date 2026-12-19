@@ -176,7 +176,10 @@ mod tests {
                 assert_eq!(run(|| add(x, y)), overflow(x64 + y64, 0, 255));
                 assert_eq!(run(|| sub(x, y)), overflow(x64 - y64, 0, 255));
                 assert_eq!(run(|| mul(x, y)), overflow(x64 * y64, 0, 255));
-                assert_eq!(run(|| vec_store_add(vec![0], x, y)), overflow(x64 + y64, 0, 255));
+                assert_eq!(
+                    run(|| vec_store_add(vec![0], x, y)),
+                    overflow(x64 + y64, 0, 255)
+                );
             }
         }
         for x in -128..=127i8 {
@@ -196,7 +199,10 @@ mod tests {
         for x in 0..=255u8 {
             for y in 0..40u32 {
                 assert_eq!(run(|| shl(x, y)), (y >= 8).then_some(IntegerOverflow));
-                assert_eq!(run(|| vec_store_shl(vec![0], x, y)), (y >= 8).then_some(IntegerOverflow));
+                assert_eq!(
+                    run(|| vec_store_shl(vec![0], x, y)),
+                    (y >= 8).then_some(IntegerOverflow)
+                );
                 assert_eq!(run(|| shr(x as i8, y)), (y >= 8).then_some(IntegerOverflow));
             }
             assert_eq!(run(|| user_assert(x)), (x == 0).then_some(AssertionFailure));

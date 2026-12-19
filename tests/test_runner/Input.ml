@@ -129,7 +129,9 @@ let build (path : string) : t =
           check_output = true;
         })
   in
-  let input = { path; name; kind; charon_options = []; charon_preset = true; per_backend } in
+  let input =
+    { path; name; kind; charon_options = []; charon_preset = true; per_backend }
+  in
   (* For crates, we store the special comments in a separate file. *)
   let crate_config_file = Filename.concat path "aeneas-test-options" in
   match kind with

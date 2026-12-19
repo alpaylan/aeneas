@@ -82,14 +82,14 @@ def bytes (x : Std.F32) : Result (Array Std.U8 4#usize) := do
   core.f32.F32.to_le_bytes fl
 
 /-- [float_library::consts]:
-    Source: 'tests/src/float-library.rs', lines 24:0-26:1
+    Source: 'tests/src/float-library.rs', lines 24:0-31:1
     Visibility: public -/
 def consts : Result (Std.F64 × Std.F64 × Std.U32 × Std.I32) := do
   ok (core.f64.consts.PI, core.f64.F64.NAN, core.f64.F64.MANTISSA_DIGITS,
     core.f64.F64.MIN_EXP)
 
 /-- [float_library::predicates]:
-    Source: 'tests/src/float-library.rs', lines 28:0-30:1
+    Source: 'tests/src/float-library.rs', lines 33:0-40:1
     Visibility: public -/
 def predicates
   (x : Std.F64) : Result (Bool × Bool × (Option Ordering) × Ordering) := do
@@ -100,7 +100,7 @@ def predicates
   ok (b, b1, o, o1)
 
 /-- [float_library::generic_add]:
-    Source: 'tests/src/float-library.rs', lines 32:0-34:1
+    Source: 'tests/src/float-library.rs', lines 42:0-44:1
     Visibility: public -/
 def generic_add
   {T : Type _} (coreopsarithAddInst : core.ops.arith.Add T T T)
@@ -110,7 +110,7 @@ def generic_add
   coreopsarithAddInst.add x y
 
 /-- [float_library::generic_le]:
-    Source: 'tests/src/float-library.rs', lines 36:0-38:1
+    Source: 'tests/src/float-library.rs', lines 46:0-48:1
     Visibility: public -/
 def generic_le
   {T : Type _} (corecmpPartialOrdInst : core.cmp.PartialOrd T T) (x : T)
@@ -120,7 +120,7 @@ def generic_le
   core.cmp.impls.PartialOrdShared.le corecmpPartialOrdInst x y
 
 /-- [float_library::generic_default]:
-    Source: 'tests/src/float-library.rs', lines 40:0-42:1
+    Source: 'tests/src/float-library.rs', lines 50:0-52:1
     Visibility: public -/
 def generic_default
   {T : Type _} (coredefaultDefaultInst : core.default.Default T)
@@ -131,7 +131,7 @@ def generic_default
   corecloneCloneInst.clone t
 
 /-- [float_library::through_generics]:
-    Source: 'tests/src/float-library.rs', lines 44:0-46:1
+    Source: 'tests/src/float-library.rs', lines 54:0-56:1
     Visibility: public -/
 def through_generics
   (x : Std.F64) (y : Std.F64) : Result (Std.F64 × Bool × Std.F64) := do
@@ -143,7 +143,7 @@ def through_generics
   ok (fl, b, fl1)
 
 /-- [float_library::from_int]:
-    Source: 'tests/src/float-library.rs', lines 48:0-50:1
+    Source: 'tests/src/float-library.rs', lines 58:0-60:1
     Visibility: public -/
 def from_int (x : Std.I32) (y : Std.U8) : Result Std.F64 := do
   let fl ← F64.Insts.CoreConvertFromI32.from x
@@ -151,13 +151,13 @@ def from_int (x : Std.I32) (y : Std.U8) : Result Std.F64 := do
   ok (FScalar.add fl fl1)
 
 /-- [float_library::unchecked]:
-    Source: 'tests/src/float-library.rs', lines 52:0-54:1
+    Source: 'tests/src/float-library.rs', lines 62:0-64:1
     Visibility: public -/
 def unchecked (x : Std.F64) : Result Std.I32 := do
   core.f64.F64.to_int_unchecked F64.Insts.CoreConvertNumFloatToIntI32 x
 
 /-- [float_library::libm]:
-    Source: 'tests/src/float-library.rs', lines 56:0-58:1
+    Source: 'tests/src/float-library.rs', lines 66:0-68:1
     Visibility: public -/
 def libm (x : Std.F64) : Result Std.F64 := do
   let fl ← lift (std.f64.F64.sin x)
@@ -166,7 +166,7 @@ def libm (x : Std.F64) : Result Std.F64 := do
   ok (FScalar.add (FScalar.add fl fl1) fl2)
 
 /-- [float_library::test_library]:
-    Source: 'tests/src/float-library.rs', lines 61:0-71:1
+    Source: 'tests/src/float-library.rs', lines 71:0-81:1
     Visibility: public -/
 def test_library : Result Unit := do
   let fl ←

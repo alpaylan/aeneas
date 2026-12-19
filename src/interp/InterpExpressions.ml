@@ -1535,8 +1535,8 @@ let eval_discriminant (config : config) (span : Meta.span) (p : place)
 
     The runtime checks ([ub_checks()], [overflow_checks()], [contract_checks()])
     evaluate to the settings the crate was compiled with, which Charon records
-    in [crate.runtime_checks]: they are the values the compiled code observes
-    at runtime. *)
+    in [crate.runtime_checks]: they are the values the compiled code observes at
+    runtime. *)
 let eval_nullary_op (op : nullop) (ctx : eval_ctx) :
     tvalue * eval_ctx * (SymbolicAst.expr -> SymbolicAst.expr) =
   let checks = ctx.crate.runtime_checks in

@@ -569,18 +569,9 @@ let () =
               fail true))
   in
 
-  (* If running in parallel mode there can be racing conditions on the memoized
-     elements. Precompute them so that it doesn't happen. *)
   (match ExtractBuiltinFilter.check_filters () with
   | Ok () -> ()
   | Error msg -> fail_with_error_no_doc msg);
-  let _ = ExtractBuiltin.builtin_globals_map () in
-  let _ = ExtractBuiltin.builtin_types_map () in
-  let _ = ExtractBuiltin.builtin_trait_decls_map () in
-  let _ = ExtractBuiltin.builtin_trait_impls_map () in
-  let _ = ExtractBuiltin.builtin_funs_map () in
-  let _ = ExtractBuiltin.builtin_fun_effects_map () in
-  ExtractBuiltinFilter.warn_unused_filters ();
 
   (* Retrieve and check the filename *)
   let filename =
@@ -617,6 +608,19 @@ let () =
       if !print_llbc then
         log#linfo (lazy ("\n" ^ Print.crate_to_string m ^ "\n"))
       else log#ldebug (lazy ("\n" ^ Print.crate_to_string m ^ "\n"));
+
+      (* The builtin tables: the filters are closed under the dependencies of
+         the models on the crate, then the tables are built. If running in
+         parallel mode there can be racing conditions on the memoized
+         elements: precompute them so that it doesn't happen. *)
+      ExtractBuiltin.close_filters_over_crate m;
+      let _ = ExtractBuiltin.builtin_globals_map () in
+      let _ = ExtractBuiltin.builtin_types_map () in
+      let _ = ExtractBuiltin.builtin_trait_decls_map () in
+      let _ = ExtractBuiltin.builtin_trait_impls_map () in
+      let _ = ExtractBuiltin.builtin_funs_map () in
+      let _ = ExtractBuiltin.builtin_fun_effects_map () in
+      ExtractBuiltinFilter.warn_unused_filters ();
 
       (* Check that Charon was called with the `--preset=aeneas` option, or
          with its options but `--hide-allocator` (see {!Config.keep_allocator}) *)

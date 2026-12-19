@@ -50,7 +50,7 @@ let mk_builtin_globals_map () : Pure.builtin_global_info NameMatcherMap.t =
     (List.map
        (fun (info : Pure.builtin_global_info) ->
          (parse_pattern info.rust_name, info))
-       (ExtractBuiltinFilter.filter_table "globals"
+       (ExtractBuiltinFilter.filter_table Globals
           (fun (info : Pure.builtin_global_info) ->
             parse_pattern info.rust_name)
           (builtin_globals ())))
@@ -179,7 +179,7 @@ let mk_builtin_types_map () =
   NameMatcherMap.of_list
     (List.map
        (fun (info : Pure.builtin_type_info) -> (info.rust_name, info))
-       (ExtractBuiltinFilter.filter_table "types"
+       (ExtractBuiltinFilter.filter_table Types
           (fun (info : Pure.builtin_type_info) -> info.rust_name)
           (builtin_types ())))
 
@@ -332,7 +332,7 @@ let mk_builtin_trait_decls_map () =
   NameMatcherMap.of_list
     (List.map
        (fun (info : Pure.builtin_trait_decl_info) -> (info.rust_name, info))
-       (ExtractBuiltinFilter.filter_table "trait declarations"
+       (ExtractBuiltinFilter.filter_table TraitDecls
           (fun (info : Pure.builtin_trait_decl_info) -> info.rust_name)
           (builtin_trait_decls_info ())))
 
@@ -503,7 +503,7 @@ let builtin_trait_impls_info () : (pattern * Pure.builtin_trait_impl_info) list
 let mk_builtin_trait_impls_map () =
   let m =
     NameMatcherMap.of_list
-      (ExtractBuiltinFilter.filter_table "trait implementations" fst
+      (ExtractBuiltinFilter.filter_table TraitImpls fst
          (builtin_trait_impls_info ()))
   in
   [%ltrace NameMatcherMap.to_string (fun _ -> "...") m];
@@ -917,7 +917,9 @@ let mk_builtin_funs () : (pattern * Pure.builtin_fun_info) list =
           all_int_names
       @ lean_builtin_funs)
 
-let builtin_funs : unit -> (pattern * Pure.builtin_fun_info) list =
+(** The builtin functions, before the filters: the table and the default methods
+    of the builtin traits *)
+let builtin_funs_unfiltered : unit -> (pattern * Pure.builtin_fun_info) list =
   (* We need to take into account the default trait methods *)
   let mk () =
     let funs = mk_builtin_funs () in
@@ -946,10 +948,13 @@ let builtin_funs : unit -> (pattern * Pure.builtin_fun_info) list =
             d.methods)
         trait_decls
     in
-    ExtractBuiltinFilter.filter_table "functions" fst
-      (funs @ List.concat default_methods)
+    funs @ List.concat default_methods
   in
   mk_memoized mk
+
+let builtin_funs : unit -> (pattern * Pure.builtin_fun_info) list =
+  mk_memoized (fun () ->
+      ExtractBuiltinFilter.filter_table Funs fst (builtin_funs_unfiltered ()))
 
 let name_matcher_map_of_list (ls : (pattern * 'a) list) : 'a NameMatcherMap.t =
   let config : print_config = { tgt = TkPattern } in
@@ -990,3 +995,172 @@ let mk_builtin_fun_effects_map () =
   name_matcher_map_of_list (if_backend mk_builtin_fun_effects [])
 
 let builtin_fun_effects_map = mk_memoized mk_builtin_fun_effects_map
+
+(** {1 The dependencies of the models}
+
+    The closure of the [-no-builtin] and [-builtin] filters under the
+    dependencies of the models (see {!ExtractBuiltinFilter}). *)
+
+(** What an interface can mention: a type or a trait. These are the items in
+    terms of which a model is written. *)
+type interface_item =
+  | IType of Types.TypeDeclId.id
+  | ITraitDecl of Types.TraitDeclId.id
+
+(** An item of the crate which a builtin entry matches *)
+type matched_item = {
+  table : ExtractBuiltinFilter.table;
+  entry : pattern;  (** The pattern of the entry which matches the item *)
+  self : interface_item option;
+      (** The item, if it is a type or a trait: other interfaces can mention it
+      *)
+  mentions : interface_item list;
+      (** The types and traits that the interface of the item mentions *)
+}
+
+(** The types and traits that [visit] reaches, except [self]. *)
+let collect_interface_items (self : interface_item option) visit :
+    interface_item list =
+  let items = ref [] in
+  let add (i : interface_item) =
+    if Some i <> self && not (List.mem i !items) then items := i :: !items
+  in
+  let visitor =
+    object
+      inherit [_] Charon.LlbcAstUtils.iter_crate
+      method! visit_type_decl_id _ id = add (IType id)
+      method! visit_trait_decl_id _ id = add (ITraitDecl id)
+    end
+  in
+  visit visitor;
+  !items
+
+(** The items of the crate which a builtin entry matches, with the types and
+    traits their interfaces mention.
+
+    The interface of a function is its signature, with its generic parameters
+    and their trait clauses: its body is not part of it. A type (its fields and
+    variants), a global (its type), a trait (its parent clauses, associated
+    items and method signatures) and a trait implementation (the trait, its
+    generic arguments and associated types) are all interface. *)
+let crate_matched_items (crate : Charon.LlbcAst.crate) : matched_item list =
+  let open Charon in
+  let open ExtractBuiltinFilter in
+  let ctx = ctx_from_crate crate in
+  (* A map from the patterns of a table to themselves: looking a name up gives
+     the pattern of the entry which matches it *)
+  let keyed (patterns : pattern list) : pattern NameMatcherMap.t =
+    NameMatcherMap.of_list (List.map (fun p -> (p, p)) patterns)
+  in
+  let types =
+    keyed
+      (List.map
+         (fun (i : Pure.builtin_type_info) -> i.rust_name)
+         (builtin_types ()))
+  in
+  let globals =
+    keyed
+      (List.map
+         (fun (i : Pure.builtin_global_info) -> parse_pattern i.rust_name)
+         (builtin_globals ()))
+  in
+  let trait_decls =
+    keyed
+      (List.map
+         (fun (i : Pure.builtin_trait_decl_info) -> i.rust_name)
+         (builtin_trait_decls_info ()))
+  in
+  let trait_impls = keyed (List.map fst (builtin_trait_impls_info ())) in
+  let funs = keyed (List.map fst (builtin_funs_unfiltered ())) in
+  let item table self (name : Types.name) map visit =
+    Option.map
+      (fun entry ->
+        { table; entry; self; mentions = collect_interface_items self visit })
+      (NameMatcherMap.find_opt ctx name map)
+  in
+  let type_items =
+    List.filter_map
+      (fun (d : Types.type_decl) ->
+        item Types (Some (IType d.def_id)) d.item_meta.name types (fun v ->
+            v#visit_type_decl () d))
+      (Types.TypeDeclId.Map.values crate.type_decls)
+  in
+  let trait_decl_items =
+    List.filter_map
+      (fun (d : LlbcAst.trait_decl) ->
+        item TraitDecls (Some (ITraitDecl d.def_id)) d.item_meta.name
+          trait_decls (fun v -> v#visit_trait_decl () d))
+      (Types.TraitDeclId.Map.values crate.trait_decls)
+  in
+  let fun_items =
+    List.filter_map
+      (fun (d : LlbcAst.fun_decl) ->
+        item Funs None d.item_meta.name funs (fun v ->
+            v#visit_generic_params () d.generics;
+            v#visit_fun_sig () d.signature))
+      (LlbcAst.FunDeclId.Map.values crate.fun_decls)
+  in
+  let global_items =
+    List.filter_map
+      (fun (d : LlbcAst.global_decl) ->
+        item Globals None d.item_meta.name globals (fun v ->
+            v#visit_global_decl () d))
+      (LlbcAst.GlobalDeclId.Map.values crate.global_decls)
+  in
+  let trait_impl_items =
+    List.filter_map
+      (fun (d : LlbcAst.trait_impl) ->
+        Option.bind
+          (Types.TraitDeclId.Map.find_opt d.impl_trait.id crate.trait_decls)
+          (fun (trait_decl : LlbcAst.trait_decl) ->
+            Option.map
+              (fun entry ->
+                {
+                  table = TraitImpls;
+                  entry;
+                  self = None;
+                  mentions =
+                    collect_interface_items None (fun v ->
+                        v#visit_trait_impl () d);
+                })
+              (NameMatcherMap.find_with_generics_opt ctx
+                 trait_decl.item_meta.name d.impl_trait.generics trait_impls)))
+      (LlbcAst.TraitImplId.Map.values crate.trait_impls)
+  in
+  type_items @ trait_decl_items @ fun_items @ global_items @ trait_impl_items
+
+(** Close the filters under the dependencies of the models, on [crate]: remove
+    the entries whose item mentions, in its interface, an item whose entry is
+    removed, until nothing changes. Call it once the crate is loaded, before the
+    builtin tables are built. *)
+let close_filters_over_crate (crate : Charon.LlbcAst.crate) : unit =
+  if ExtractBuiltinFilter.filters () <> [] then begin
+    let items = crate_matched_items crate in
+    let is_removed (i : matched_item) =
+      ExtractBuiltinFilter.is_removed i.table i.entry
+    in
+    let rec close () =
+      (* The types and traits whose entry is removed, with that entry *)
+      let removed =
+        List.filter_map
+          (fun i ->
+            if is_removed i then Option.map (fun s -> (s, i.entry)) i.self
+            else None)
+          items
+      in
+      let changed = ref false in
+      List.iter
+        (fun i ->
+          if not (is_removed i) then
+            match
+              List.find_map (fun m -> List.assoc_opt m removed) i.mentions
+            with
+            | Some cause ->
+                ExtractBuiltinFilter.add_dependent i.table i.entry ~cause;
+                changed := true
+            | None -> ())
+        items;
+      if !changed then close ()
+    in
+    close ()
+  end

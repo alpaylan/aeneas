@@ -1,0 +1,42 @@
+module
+public import Aeneas
+public import JoinSharedBorrows.JoinSharedBorrows
+public meta import JoinSharedBorrows.JoinSharedBorrows
+public section
+
+open Aeneas Aeneas.Std Result
+
+/-! The functions of `tests/src/join_shared_borrows.rs` on small domains, exhaustively, against
+closed forms: the native test `exhaustive` checks the same closed forms on the Rust functions. -/
+
+namespace join_shared_borrows
+
+
+/-- The words over `alphabet` of length at most `len`. -/
+def words (alphabet : List Nat) : Nat → List (List Nat)
+  | 0 => [[]]
+  | len + 1 => [] :: (words alphabet len).flatMap fun w => alphabet.map fun c => c :: w
+
+/-- The word `w`, of length at most 4, as a slice of bytes. -/
+def bytes (w : List Nat) : Slice Std.U8 :=
+  Slice.from ((w.take 4).map fun c => ⟨BitVec.ofNat _ c⟩) (by simp; scalar_tac)
+
+/-- The value of a decimal number with an optional sign (`-` only if `signed`), if it is in the
+range of `i8`: the closed form `decimal` of the native test (`+` is 43, `-` is 45, `0` is 48). -/
+def decimal (s : List Nat) (signed : Bool) : Option Int :=
+  let (negative, digits) : Bool × List Nat :=
+    match s with
+    | 43 :: ds => (false, ds)
+    | 45 :: ds => if signed then (true, ds) else (false, s)
+    | _ => (false, s)
+  if digits.isEmpty || !(digits.all fun c => 48 ≤ c && c ≤ 57) then none
+  else
+    let v : Int := digits.foldl (fun acc c => acc * 10 + ((c : Int) - 48)) 0
+    let v := if negative then -v else v
+    if -128 ≤ v && v ≤ 127 then some v else none
+
+/-! `parse_i8` is `decimal`, on the words of length at most 4 over `+-01278a` -/
+#guard (words [43, 45, 48, 49, 50, 55, 56, 97] 4).all fun w => [false, true].all fun signed =>
+  (parse_i8 (bytes w) signed).reducesTo ((decimal w signed).map fun v => ⟨BitVec.ofInt _ v⟩)
+
+end join_shared_borrows

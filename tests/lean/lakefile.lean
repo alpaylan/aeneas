@@ -60,6 +60,7 @@ package «tests» {}
 @[default_target] lean_lib FnItemImplNames
 @[default_target] lean_lib FnItemValue
 @[default_target] lean_lib FnPtrGeneric
+@[default_target] lean_lib FromAsciiFromSource
 @[default_target] lean_lib FromTo
 @[default_target] lean_lib FusedDiscriminantSwitches
 @[default_target] lean_lib GenericUnitOutput
@@ -98,6 +99,7 @@ package «tests» {}
 @[default_target] lean_lib IteratorsScalar
 @[default_target] lean_lib JoinDuplicate
 @[default_target] lean_lib Joins
+@[default_target] lean_lib JoinSharedBorrows
 @[default_target] lean_lib KeepAllocator
 @[default_target] lean_lib LeanBuiltinNamesCapture
 @[default_target] lean_lib LeanKeywords

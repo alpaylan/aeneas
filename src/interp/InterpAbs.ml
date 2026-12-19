@@ -901,6 +901,45 @@ let merge_abstractions_merge_loan_borrow_pairs (span : Meta.span)
 
 (** Auxiliary function for {!merge_abstractions}.
 
+    Keep one copy of each shared borrow per projection marker.
+
+    Two abstractions may hold the same shared borrow with the same marker, for
+    instance when both of them borrow the shared loan [l0] in the right
+    environment. Their union then holds two copies of it:
+    {[
+      abs0 { ︙SB l0︙, ML l1 } |><| abs1 { ︙SB l0︙, ML l2 }
+          ~~>
+      abs2 { ︙SB l0︙, ML l1, ︙SB l0︙, ML l2 }
+    ]}
+
+    A shared borrow is duplicable and gives nothing back when its abstraction
+    ends: an abstraction holding [SB l0] twice in an environment constrains [l0]
+    exactly as one holding it once, as both copies end together with the
+    abstraction. We thus keep one copy, as {!abs_simplify_duplicated_borrows}
+    does inside a single abstraction (it is applied to each abstraction before
+    the merge, so each of them holds at most one copy per marker).
+
+    We do this after the markers have been split: the copies of a shared borrow
+    which remain then have pairwise distinct markers, which are complementary
+    ([PLeft] and [PRight]), and {!merge_abstractions_merge_markers} merges them.
+    Without markers (when reducing), this keeps one unmarked copy. *)
+let merge_abstractions_remove_duplicated_shared_borrows (avalues : tavalue list)
+    : tavalue list =
+  let seen = ref MarkedBorrowId.Set.empty in
+  let keep (av : tavalue) : bool =
+    match av.value with
+    | ABorrow (ASharedBorrow (pm, bid, _)) ->
+        let mid = (pm, bid) in
+        if MarkedBorrowId.Set.mem mid !seen then false
+        else (
+          seen := MarkedBorrowId.Set.add mid !seen;
+          true)
+    | _ -> true
+  in
+  List.filter keep avalues
+
+(** Auxiliary function for {!merge_abstractions}.
+
     Phase 2 of the merge: we remove markers, by merging pairs of the same
     element with different markers into one element without markers.
 
@@ -2108,6 +2147,10 @@ let merge_abstractions (span : Meta.span) (abs_kind : abs_kind)
     "avalues after merging the loans from the left with the borrows from the \
      right:\n"
     ^ String.concat "\n" (List.map (tavalue_to_string ctx) avalues)];
+
+  (* The union may hold several copies of a shared borrow with the same marker:
+     keep one per marker. *)
+  let avalues = merge_abstractions_remove_duplicated_shared_borrows avalues in
 
   (* Phase 3: we now remove markers, by merging pairs of the same element with
      different markers into one element. To do so, we linearly traverse the list

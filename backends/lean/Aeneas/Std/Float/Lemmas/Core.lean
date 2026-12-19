@@ -254,7 +254,7 @@ theorem orderKey_eq_orderKey_iff {x y : IEEEFloat e m} :
       obtain ⟨hb, hf⟩ := mag_inj hm
       exact .inl (ext_fields hs hb hf)
     · have : x.mag = 0 ∧ y.mag = 0 := by
-        cases hx : x.sign <;> cases hy : y.sign <;> simp_all <;> omega
+        cases hx : x.sign <;> cases hy : y.sign <;> simp_all
       exact .inr ⟨(mag_eq_zero_iff x).mp this.1, (mag_eq_zero_iff y).mp this.2⟩
   · rintro (rfl | ⟨hx, hy⟩)
     · rfl
@@ -278,7 +278,7 @@ theorem orderKey_pos_iff {x : IEEEFloat e m} :
     0 < x.orderKey ↔ x.sign = false ∧ x.isZero = false := by
   rw [orderKey_eq]
   have := mag_eq_zero_iff x
-  cases x.sign <;> cases hz : x.isZero <;> simp_all <;> omega
+  cases x.sign <;> cases hz : x.isZero <;> simp_all; omega
 
 theorem orderKey_zero (s : Bool) : (zero (e := e) (m := m) s).orderKey = 0 :=
   (orderKey_eq_orderKey_iff.mpr (.inr ⟨zero_isZero s, zero_isZero false⟩)).trans
@@ -325,10 +325,10 @@ theorem compare_neg_neg (x y : IEEEFloat e m) : compare x.neg y.neg = compare y 
 
 theorem isNaN_overflow (he : 1 ≤ e) (mode : Mode) (s : Bool) :
     (overflow (e := e) (m := m) mode s).isNaN = false := by
-  unfold overflow; cases mode <;> (try cases s) <;> simp [inf_isNaN, maxFinite_isNaN he]
+  unfold overflow; cases mode <;> cases s <;> simp [inf_isNaN, maxFinite_isNaN he]
 
 theorem sign_overflow (mode : Mode) (s : Bool) : (overflow (e := e) (m := m) mode s).sign = s := by
-  unfold overflow; cases mode <;> (try cases s) <;> simp
+  unfold overflow; cases mode <;> cases s <;> simp
 
 theorem isNaN_encodeBody (he : 1 ≤ e) (mode : Mode) (s : Bool) (n : Nat) (q : Int) :
     (encodeBody (e := e) (m := m) mode s n q).isNaN = false := by
@@ -437,9 +437,9 @@ theorem round_decode (mode : Mode) {x : IEEEFloat e m} (hx : x.isNaN = false) :
         have hne : x.frac ≠ 2 ^ (m + 1) := Nat.ne_of_lt (Nat.lt_trans hf hpow)
         show roundLocated mode _ = x
         rw [roundLocated_exact (x := ⟨x.sign, x.frac, qmin e m, .exact⟩) mode rfl hq, encode_eq,
-          if_neg hne]
+          ite_eq_right hne]
         unfold encodeBody
-        rw [if_pos hf]
+        rw [ite_eq_left hf]
         exact ext_fields (by simp) (by simp [hb0]) (by simp [Nat.mod_eq_of_lt hf])
     · next hb0 =>
       -- a normal value, `(2^m + frac) · 2^(qmin + bexp - 1)`
@@ -455,11 +455,11 @@ theorem round_decode (mode : Mode) {x : IEEEFloat e m} (hx : x.isNaN = false) :
       have hbe : (qmin e m + ↑x.biasedExp - 1 - qmin e m + 1).toNat = x.biasedExp := by omega
       show roundLocated mode _ = x
       rw [roundLocated_exact (x := ⟨x.sign, 2 ^ m + x.frac, qmin e m + x.biasedExp - 1, .exact⟩) mode rfl hq,
-        encode_eq, if_neg (Nat.ne_of_lt hhi)]
+        encode_eq, ite_eq_right (Nat.ne_of_lt hhi)]
       unfold encodeBody
-      rw [if_neg (Nat.not_lt.mpr hlo)]
+      rw [ite_eq_right (Nat.not_lt.mpr hlo)]
       dsimp only
-      rw [hbe, if_neg (Nat.not_le.mpr hlt), Nat.add_sub_cancel_left]
+      rw [hbe, ite_eq_right (Nat.not_le.mpr hlt), Nat.add_sub_cancel_left]
       exact ofFields_fields x
 
 /-- Converting to the same format is the identity on non-NaN patterns. -/

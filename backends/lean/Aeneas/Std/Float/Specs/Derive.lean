@@ -117,7 +117,7 @@ meta def classify (c : Name) : MetaM Kind := do
     let head ← typeHead? ret
     if head == some ``Lean.ParserDescr || head == some ``Lean.TrailingParserDescr then
       return .other "notation"
-    if let some h := head then
+    if head.isSome then
       -- The fields of a trait-implementation record are methods, which have their own specs.
       if xs.isEmpty && (← isTraitRecord c) then
         return .other "trait-implementation record (its methods are specced)"

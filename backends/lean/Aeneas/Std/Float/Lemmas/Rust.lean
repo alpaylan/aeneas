@@ -326,7 +326,7 @@ theorem copysign_nan_left (y : FScalar ty) : copysign nan y = .ok nan := by case
 /-- Copying the sign of an arithmetic NaN is a choice the model does not resolve. -/
 theorem copysign_nan_right (x : IEEEFloat ty.e ty.m) : copysign (bits x) nan = .nondet := by
   simp only [copysign, choose, List.all_cons, List.all_nil, Bool.and_true, decide_eq_true_eq]
-  rw [if_neg]
+  rw [ite_eq_right]
   intro h
   have := congrArg (fun v => match v with | bits b => b.sign | nan => false) h
   simp at this
@@ -336,7 +336,7 @@ theorem copysign_nan_right (x : IEEEFloat ty.e ty.m) : copysign (bits x) nan = .
 @[simp] theorem cast_nan (ty' : FScalarTy) : cast ty' (nan : FScalar ty) = nan := by
   have h : (IEEEFloat.convert (e' := ty'.e) (m' := ty'.m) .rne (qnan : IEEEFloat ty.e ty.m)).isNaN = true := by
     rw [isNaN_convert ty'.one_le_e ty'.one_le_m']; exact qnan_isNaN ty.one_le_m'
-  simp only [cast, toCore_nan, ofCore, h, if_true]
+  simp only [cast, toCore_nan, ofCore, h, ite_true]
 
 /-- A cast gives a NaN exactly from a NaN. -/
 @[simp] theorem isNaN_cast (ty' : FScalarTy) (x : FScalar ty) : (cast ty' x).isNaN = x.isNaN := by

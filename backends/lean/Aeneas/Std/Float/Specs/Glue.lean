@@ -38,14 +38,14 @@ private theorem toNat_lt_64 (x : F64) : x.toCore.toNat < 2 ^ 64 := IEEE.IEEEFloa
 theorem core.f32.F32.to_bits.spec (x : F32) (h : x ≠ .nan) :
     core.f32.F32.to_bits x ⦃ u => u.val = x.toCore.toNat ⦄ := by
   simp only [core.f32.F32.to_bits, FScalar.toBits_eq_ok h, Outcome.toResult_ok, bind_tc_ok,
-    WP.spec_ok, UScalar.val, BitVec.toNat_ofNat]
+    WP.spec_ok, UScalar.val]
   exact Nat.mod_eq_of_lt (toNat_lt_32 x)
 
 @[step]
 theorem core.f64.F64.to_bits.spec (x : F64) (h : x ≠ .nan) :
     core.f64.F64.to_bits x ⦃ u => u.val = x.toCore.toNat ⦄ := by
   simp only [core.f64.F64.to_bits, FScalar.toBits_eq_ok h, Outcome.toResult_ok, bind_tc_ok,
-    WP.spec_ok, UScalar.val, BitVec.toNat_ofNat]
+    WP.spec_ok, UScalar.val]
   exact Nat.mod_eq_of_lt (toNat_lt_64 x)
 
 @[step]

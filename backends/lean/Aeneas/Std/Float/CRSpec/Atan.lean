@@ -113,8 +113,8 @@ theorem atan2Enclose_spec (yz ye xz xe : ℤ) (hy : yz ≠ 0) (hx : xz ≠ 0) (p
         nlinarith
       · intro h; exact mul_pos (by exact_mod_cast h) pxe
     by_cases hxz : 0 < xz
-    · rw [if_pos hxz, if_pos (hxpos.mpr hxz)]; exact hθ₀
-    · rw [if_neg hxz, if_neg (fun h => hxz (hxpos.mp h))]
+    · rw [ite_eq_left hxz, ite_eq_left (hxpos.mpr hxz)]; exact hθ₀
+    · rw [ite_eq_right hxz, ite_eq_right (fun h => hxz (hxpos.mp h))]
       exact contains_sub (piIval_spec _) hθ₀
   dsimp only
   apply contains_trim
@@ -130,23 +130,23 @@ theorem atan2Enclose_spec (yz ye xz xe : ℤ) (hy : yz ≠ 0) (hx : xz ≠ 0) (p
     unfold atan2R
     rcases lt_or_gt_of_ne hxR with hxn | hxp
     · have hnx : ¬ 0 < x := not_lt.mpr hxn.le
-      rw [if_neg hnx, if_pos hxn, if_neg hnx]
+      rw [ite_eq_right hnx, ite_eq_left hxn, ite_eq_right hnx]
       by_cases hyz : yz < 0
       · have hyn : y < 0 := hyneg.mpr hyz
-        rw [if_neg (not_le.mpr hyn), if_pos hyz, abs_of_neg hyn, abs_of_neg hxn, neg_div_neg_eq]
+        rw [ite_eq_right (not_le.mpr hyn), ite_eq_left hyz, abs_of_neg hyn, abs_of_neg hxn, neg_div_neg_eq]
         ring
       · have hyp : 0 < y := lt_of_le_of_ne (not_lt.mp (fun h => hyz (hyneg.mp h))) (Ne.symm hyR)
-        rw [if_pos hyp.le, if_neg hyz, abs_of_pos hyp, abs_of_neg hxn, div_neg, arctan_neg]
+        rw [ite_eq_left hyp.le, ite_eq_right hyz, abs_of_pos hyp, abs_of_neg hxn, div_neg, arctan_neg]
         ring
-    · rw [if_pos hxp, if_pos hxp]
+    · rw [ite_eq_left hxp, ite_eq_left hxp]
       by_cases hyz : yz < 0
       · have hyn : y < 0 := hyneg.mpr hyz
-        rw [if_pos hyz, abs_of_neg hyn, abs_of_pos hxp, neg_div, arctan_neg]; ring
+        rw [ite_eq_left hyz, abs_of_neg hyn, abs_of_pos hxp, neg_div, arctan_neg]; ring
       · have hyp : 0 < y := lt_of_le_of_ne (not_lt.mp (fun h => hyz (hyneg.mp h))) (Ne.symm hyR)
-        rw [if_neg hyz, abs_of_pos hyp, abs_of_pos hxp]; ring
+        rw [ite_eq_right hyz, abs_of_pos hyp, abs_of_pos hxp]; ring
   rw [hval]
   by_cases hyz : yz < 0
-  · rw [if_pos hyz, if_pos hyz, neg_one_mul]; exact contains_neg hθ'
-  · rw [if_neg hyz, if_neg hyz, one_mul]; exact hθ'
+  · rw [ite_eq_left hyz, ite_eq_left hyz, neg_one_mul]; exact contains_neg hθ'
+  · rw [ite_eq_right hyz, ite_eq_right hyz, one_mul]; exact hθ'
 
 end Aeneas.Std.IEEE.CR

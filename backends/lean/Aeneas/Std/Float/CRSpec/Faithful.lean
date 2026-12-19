@@ -53,7 +53,7 @@ theorem mem_faithfulOf {lo hi : CR.Rounded (IEEEFloat ty.e ty.m)} {a b : IEEEFlo
     (hy : y = FScalar.ofCore a ∨ y = FScalar.ofCore b) {l : List (FScalar ty)}
     (h : faithfulOf lo hi = .ok l) : y ∈ l := by
   unfold faithfulOf at h
-  split at h <;> try cases h
+  split at h <;> cases h
   next c d =>
     rw [hlo c rfl, hhi d rfl]
     rcases hy with rfl | rfl <;> simp
@@ -100,6 +100,9 @@ end Aeneas.Std.LibmCR
 namespace Aeneas.Std.Libm
 
 open IEEE LibmCR
+
+-- Claims quantify over every `Libm` on purpose; there is deliberately no global instance.
+set_option linter.concreteInstances false
 
 variable [Libm]
 

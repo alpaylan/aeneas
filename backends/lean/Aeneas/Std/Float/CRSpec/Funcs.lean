@@ -113,10 +113,9 @@ theorem atan2_spec {mode : Mode} {y x r : IEEEFloat e m} (h : CR.atan2 mode y x 
   unfold CR.atan2 at h; unfold atan2Spec
   cases hy : y.decode <;> cases hx : x.decode <;> simp only [hy, hx] at h ⊢ <;>
     (try split_ifs at h ⊢) <;>
-    first
+    (try first
       | exact piQuartersR_eq h
-      | exact (Rounded.ok.inj h).symm
-      | skip
+      | exact (Rounded.ok.inj h).symm)
   -- both finite and nonzero
   next ly lx =>
     rw [decode_num_toReal hy, decode_num_toReal hx]
@@ -148,7 +147,7 @@ theorem atan_spec (hone : OneDecodes e m) {mode : Mode} {x y : IEEEFloat e m}
   unfold atan2Spec at h2; unfold atanSpec
   rw [hone] at h2
   cases hd : x.decode <;> simp only [hd] at h2 ⊢ <;> try exact h2
-  next l => rw [h2, hone_real, atan2R, if_pos one_pos, div_one]
+  next l => rw [h2, hone_real, atan2R, ite_eq_left one_pos, div_one]
 
 /-! ## hypot -/
 

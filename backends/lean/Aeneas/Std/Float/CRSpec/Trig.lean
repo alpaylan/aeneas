@@ -96,7 +96,7 @@ theorem trigEnclose_spec (f : Trig) (z E : ℤ) (prec : ℕ) {I : Ival}
     have := reduceHalfPi_spec prec z E; rw [hred] at this; exact this
   by_cases hbad : R.absLeOne = true
   · have hr1 := absLeOne_spec hR hbad
-    simp only [hbad, Bool.not_true, Bool.false_eq_true, if_false, Option.some.injEq] at h
+    simp only [hbad, Bool.not_true, Bool.false_eq_true, ite_false, Option.some.injEq] at h
     subst h
     cases f
     · have hx : Trig.eval .sin (z * 2 ^ E) = quadrant (k % 4) (z * 2 ^ E - k * (π / 2)) := by

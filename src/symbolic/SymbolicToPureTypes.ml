@@ -37,11 +37,18 @@ let translate_constant_expr_kind (span : span option) :
   | CByteStr v -> CgValue (VByteStr v)
   | _ -> [%craise_opt_span] span "Unsupported constant expression kind"
 
-let translate_literal_type (ty : V.scalar_type) : literal_type =
+(** Floats are rejected here, once, for the backends other than Lean: only the
+    Lean library models them *)
+let translate_literal_type (span : Meta.span option) (ty : V.scalar_type) :
+    literal_type =
   match ty with
   | V.TInteger (Signed x) -> TInt x
   | V.TInteger (Unsigned x) -> TUInt x
-  | V.TFloat x -> TFloat x
+  | V.TFloat x ->
+      [%cassert_opt_span] span
+        (Config.backend () = Lean)
+        "Floating-point numbers are only supported by the Lean backend";
+      TFloat x
   | V.TBool -> TBool
   | V.TChar -> TChar
 
@@ -49,7 +56,7 @@ let translate_const_generic_param (span : span option)
     (c : Types.const_generic_param) : const_generic_param =
   match c.ty with
   | TScalar ty ->
-      { index = c.index; name = c.name; ty = translate_literal_type ty }
+      { index = c.index; name = c.name; ty = translate_literal_type span ty }
   | _ -> [%craise_opt_span] span "Unsupported constant expression type"
 
 (* Some generic translation functions (we need to translate different "flavours"
@@ -168,7 +175,7 @@ let rec translate_sty (span : Meta.span option) (ty : T.ty) : ty =
   | TVar var ->
       TVar var
       (* Note: the `de_bruijn_id`s are incorrect, see comment on `translate_region_binder` *)
-  | TScalar ty -> TLiteral (translate_literal_type ty)
+  | TScalar ty -> TLiteral (translate_literal_type span ty)
   | TNever -> TNever
   | TRef (_, rty, _) -> translate span rty
   | TRawPtr (ty, rkind) ->
@@ -377,7 +384,7 @@ let rec translate_fwd_ty (span : Meta.span option) (decls_ctx : C.decls_ctx)
           { types = [ ty ]; const_generics = []; trait_refs = [] } )
   | TVar var -> TVar var
   | TNever -> TNever
-  | TScalar scalar_ty -> TLiteral (translate_literal_type scalar_ty)
+  | TScalar scalar_ty -> TLiteral (translate_literal_type span scalar_ty)
   | TRef (_, rty, _) -> translate rty
   | TRawPtr (ty, rkind) ->
       let mut =

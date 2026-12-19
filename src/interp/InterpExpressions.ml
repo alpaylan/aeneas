@@ -116,6 +116,9 @@ let literal_to_tvalue (span : Meta.span) (ty : scalar_type) (cv : literal)
       [%sanity_check] span (int_ty = sv_ty);
       [%sanity_check] span (check_integer_value_in_range min_ptr_size sv);
       { value = VLiteral (VScalar sv); ty = TScalar ty }
+  | TFloat fty, VFloat fv when fv.float_ty = fty ->
+      (* The value is carried by its bits, which are never interpreted here *)
+      { value = VLiteral (VFloat fv); ty = TScalar ty }
   (* Remaining cases (invalid) *)
   | _, _ -> [%craise] span "Improperly typed constant value"
 
@@ -633,6 +636,17 @@ let eval_two_operands (config : config) (span : Meta.span) (op1 : operand)
   in
   (res, ctx, cc)
 
+(** The concrete interpreter does not model floats: their operators are only
+    translated (symbolic mode). Checked on the operand and result types of every
+    concrete operator, before any computation: in particular, the concrete [==]
+    is structural and must never be applied to floats. *)
+let check_no_float_concrete (span : Meta.span) (ty : ty) : unit =
+  match ty with
+  | TScalar (TFloat _) ->
+      [%craise] span
+        "Floating-point numbers are not supported by the concrete interpreter"
+  | _ -> ()
+
 let eval_unary_op_concrete (config : config) (span : Meta.span) (unop : unop)
     (op : operand) (ctx : eval_ctx) :
     (tvalue, eval_error) result
@@ -640,6 +654,10 @@ let eval_unary_op_concrete (config : config) (span : Meta.span) (unop : unop)
     * (SymbolicAst.expr -> SymbolicAst.expr) =
   (* Evaluate the operand *)
   let v, ctx, cc = eval_operand config span op ctx in
+  check_no_float_concrete span v.ty;
+  (match unop with
+  | Cast (CastScalar tgt_ty) -> check_no_float_concrete span (TScalar tgt_ty)
+  | _ -> ());
   let min_ptr_size = get_target_min_ptr_size ctx.crate in
   let r =
     match (unop, v.value) with
@@ -983,6 +1001,9 @@ let eval_unary_op_symbolic (config : config) (span : Meta.span) (unop : unop)
         | Not, (TScalar (TInteger (Unsigned _)) as lty) -> lty
         | Neg OPanic, (TScalar (TInteger (Signed _)) as lty) -> lty
         | Neg OPanic, (TScalar (TInteger (Unsigned _)) as lty) -> lty
+        | Neg _, (TScalar (TFloat _) as lty) ->
+            (* Float negation: Charon's overflow mode is meaningless *)
+            lty
         | Cast (CastScalar tgt_ty), _ -> TScalar tgt_ty
         | Cast (CastUnsize (ty1, _, _)), ty0 ->
             (* If the following function succeeds, then it means the cast is well-formed
@@ -990,6 +1011,10 @@ let eval_unary_op_symbolic (config : config) (span : Meta.span) (unop : unop)
             let _ = cast_unsize_to_modified_fields span ctx ty0 ty1 in
             ty1
         | Cast (CastRawPtr tgt_ty), _ -> tgt_ty
+        | Cast (CastTransmute _), _ ->
+            (* Like in the translation to pure: transmute is not modelled (the
+               float bit casts are [to_bits]/[from_bits]) *)
+            [%craise] span "Unsupported: transmute"
         | _ ->
             [%craise] span
               ("Invalid input for unop: " ^ unop_to_string ctx unop ^ " on "
@@ -1157,6 +1182,8 @@ let eval_binary_op_concrete (config : config) (span : Meta.span) (binop : binop)
     * (SymbolicAst.expr -> SymbolicAst.expr) =
   (* Evaluate the operands *)
   let (v1, v2), ctx, cc = eval_two_operands config span op1 op2 ctx in
+  check_no_float_concrete span v1.ty;
+  check_no_float_concrete span v2.ty;
   (* Compute the result of the binop *)
   let r = eval_binary_op_concrete_compute span binop v1 v2 ctx in
   (* Return *)
@@ -1191,6 +1218,14 @@ let eval_binary_op_symbolic (config : config) (span : Meta.span) (binop : binop)
       | TScalar TChar, TScalar TChar
         when binop = Lt || binop = Le || binop = Ge || binop = Gt ->
           TScalar TBool
+      | TScalar (TFloat fty1), TScalar (TFloat fty2) -> (
+          (* Float operators: comparisons and arithmetic (Charon's overflow
+             mode is meaningless for floats) *)
+          [%sanity_check] span (fty1 = fty2);
+          match binop with
+          | Lt | Le | Ge | Gt -> TScalar TBool
+          | Div _ | Rem _ | Add _ | Sub _ | Mul _ -> TScalar (TFloat fty1)
+          | _ -> [%craise] span "Invalid inputs for binop")
       | TScalar lty1, TScalar lty2
         when scalar_type_is_integer lty1 && scalar_type_is_integer lty2 -> (
           let int_ty1, int_ty2 = (ty_as_integer v1.ty, ty_as_integer v2.ty) in

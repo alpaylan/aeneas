@@ -123,6 +123,20 @@ let extract_literal (span : Meta.span) (fmt : F.formatter) ~(is_pattern : bool)
           if inside then F.pp_print_string fmt ")")
   | VStr s -> extract_str span ~inside fmt s
   | VPureString s -> extract_pure_string fmt s
+  | VFloat { float_ty; float_bits; _ } when backend () = Lean ->
+      (* MIR lowers float patterns to [==] comparisons, so a float literal is
+         never a pattern *)
+      [%sanity_check] span (not is_pattern);
+      (* A float literal is given by the bits Charon reports: the extraction
+         transports them, and [FScalar.lit] (in the Lean library) decides that a
+         NaN pattern is the arithmetic NaN *)
+      if inside then F.pp_print_string fmt "(";
+      F.pp_print_string fmt "FScalar.lit";
+      F.pp_print_space fmt ();
+      F.pp_print_string fmt ("." ^ float_name float_ty);
+      F.pp_print_space fmt ();
+      F.pp_print_string fmt ("0x" ^ Z.format "%x" float_bits);
+      if inside then F.pp_print_string fmt ")"
   | VChar _ | VFloat _ | VByteStr _ ->
       [%admit_raise] span
         "Float, string, non-ASCII chars and byte string literals are \
@@ -319,13 +333,18 @@ let extract_literal_type (ctx : extraction_ctx) (fmt : F.formatter)
   match ty with
   | TBool -> F.pp_print_string fmt (lean_prelude_type ctx (bool_name ()))
   | TChar -> F.pp_print_string fmt (lean_prelude_type ctx (char_name ()))
+  (* The scalar types are qualified in Lean ([Std.U32], [Std.F64]): the crate
+     may define a type of the same name, for instance [fl::F64], which is
+     [fl.F64] and which a bare [F64] would resolve to inside [namespace fl]. *)
   | TInt int_ty ->
       let prefix = if backend () = Lean then "Std." else "" in
       F.pp_print_string fmt (prefix ^ int_name (Signed int_ty))
   | TUInt int_ty ->
       let prefix = if backend () = Lean then "Std." else "" in
       F.pp_print_string fmt (prefix ^ int_name (Unsigned int_ty))
-  | TFloat float_ty -> F.pp_print_string fmt (float_name float_ty)
+  | TFloat float_ty ->
+      let prefix = if backend () = Lean then "Std." else "" in
+      F.pp_print_string fmt (prefix ^ float_name float_ty)
   | TPureNat -> F.pp_print_string fmt "ℕ"
   | TPureInt -> F.pp_print_string fmt "ℤ"
   | TPureString -> F.pp_print_string fmt (scalar_name ty)

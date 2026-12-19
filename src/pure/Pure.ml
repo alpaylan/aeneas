@@ -643,7 +643,12 @@ and binop =
   | BitAnd of integer_type
   | BitOr of integer_type
   | Eq of ty
-  | Ne of ty
+      (** Structural (propositional) equality.
+
+          Invariant: only for types whose Rust [==] *is* structural equality
+          (see [PureUtils.eq_is_structural]). Rust's [==] on floats is IEEE
+          equality ([-0.0 == +0.0], [NaN != NaN]) and is [FCmp (FEq, _)]. *)
+  | Ne of ty  (** The negation of [Eq], with the same invariant. *)
   | Lt of literal_type
       (** The comparison operations carry a [literal_type] because they can be
           applied both to integers and booleans (with order: [false < true]). *)
@@ -667,6 +672,18 @@ and binop =
           [assert!(b0 && b1)] can be translated to [assert b0; assert b1]. *)
   | BoolXor
       (** Boolean exclusive-or, used to translate Rust [a ^ b] on booleans. *)
+  | FBinop of float_binop * float_type
+      (** A float arithmetic operation. It cannot fail: Rust float arithmetic
+          never panics (a NaN result is a value), so Charon's overflow mode is
+          meaningless for floats and is dropped. *)
+  | FCmp of float_cmp * float_type
+      (** An IEEE comparison of floats, returning a boolean. *)
+
+(** The float arithmetic operations (Rust's [+ - * / %]). *)
+and float_binop = FAdd | FSub | FMul | FDiv | FRem
+
+(** The float comparisons (Rust's [== != < <= > >=] on floats). *)
+and float_cmp = FEq | FNe | FLt | FLe | FGt | FGe
 
 and builtin_impl_data =
   | BuiltinCopy
@@ -1218,6 +1235,8 @@ and tpat = { pat : pat; ty : ty }
 type unop =
   | Not of integer_type option
   | Neg of integer_type
+  | FNeg of float_type
+      (** Float negation. It flips the sign bit and cannot fail. *)
   | Cast of cast_kind
   | ArrayToSlice
 

@@ -1329,6 +1329,22 @@ type extract_file_info = {
           of the file *)
 }
 
+(** Whether the translated crate mentions a float type. Such a crate may call
+    the functions Rust leaves to libm, which the Lean library takes from a
+    [Libm] instance. *)
+let crate_mentions_float (ctx : gen_ctx) : bool =
+  TypeDeclId.Map.exists
+    (fun _ d -> PureUtils.type_decl_mentions_float d)
+    ctx.trans_types
+  || FunDeclId.Map.exists
+       (fun _ (t : pure_fun_translation) ->
+         List.exists PureUtils.fun_decl_mentions_float
+           ((t.f :: t.loops) @ t.bodies))
+       ctx.trans_funs
+  || GlobalDeclId.Map.exists
+       (fun _ (g : Pure.global_decl) -> PureUtils.ty_mentions_float g.ty)
+       ctx.trans_globals
+
 let extract_file (config : gen_config) (ctx : gen_ctx) (fi : extract_file_info)
     : unit =
   (* Open the file and create the formatter *)
@@ -1420,6 +1436,10 @@ let extract_file (config : gen_config) (ctx : gen_ctx) (fi : extract_file_info)
         Printf.fprintf out "@[expose] public section\n";
       (* Always open the Primitives namespace *)
       Printf.fprintf out "open Aeneas Aeneas.Std Result ControlFlow Error\n";
+      (* An unknown identifier is an error, never an implicit variable: with
+         [autoImplicit], a type the library does not define silently becomes a
+         universally quantified variable (see AeneasVerif/aeneas#828) *)
+      Printf.fprintf out "set_option autoImplicit false\n";
       (* Silence the linters which would fire on generated code. *)
       List.iter
         (fun option -> Printf.fprintf out "set_option %s false\n" option)
@@ -1454,7 +1474,20 @@ let extract_file (config : gen_config) (ctx : gen_ctx) (fi : extract_file_info)
       (* If we are inside the namespace: declare it *)
       if fi.in_namespace then Printf.fprintf out "\nnamespace %s\n" fi.namespace;
       (* We might need to open the namespace *)
-      if fi.open_namespace then Printf.fprintf out "open %s\n" fi.namespace
+      if fi.open_namespace then Printf.fprintf out "open %s\n" fi.namespace;
+      (* The functions Rust leaves to libm are the fields of a class: Lean
+         adds the instance argument only to the definitions which use it
+         (transitively), so the definitions without transcendentals keep their
+         signatures. The library never provides a global instance (claims
+         quantify over every libm), which Mathlib's [concreteInstances] linter
+         would ask for at each such definition. A Rust variable named [nan] is
+         common in float code: it is a local variable, which the
+         [constructorNameAsVariable] linter would flag as resembling the
+         constructor [FScalar.nan]. *)
+      if crate_mentions_float ctx then (
+        Printf.fprintf out "\nset_option linter.concreteInstances false\n";
+        Printf.fprintf out "set_option linter.constructorNameAsVariable false\n";
+        Printf.fprintf out "variable [Aeneas.Std.Libm]\n")
   | HOL4 ->
       Printf.fprintf out "open primitivesLib divDefLib\n";
       (* Add the custom imports and includes *)

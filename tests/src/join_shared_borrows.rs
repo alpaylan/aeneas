@@ -92,6 +92,35 @@ pub fn parse_i8_tests() {
     assert!(matches!(parse_i8(b"+-1", true), None));
 }
 
+/// The value of `o` if there is one, else `src`, then `src` in the following iterations.
+///
+/// The contexts joined after the match hold a region abstraction for `o` and one for `d`, each
+/// borrowing from both `o` and `src`; the join of the loop merges the abstractions of the two
+/// contexts crosswise: each of the two merged abstractions holds a shared loan whose shared borrow
+/// is in the other one.
+pub fn sum_first_or_src(o: Option<&u32>, src: &u32, n: u32) -> u32 {
+    let mut d = match o {
+        Some(r) => r,
+        _ => src,
+    };
+    let mut acc = 0;
+    let mut i = 0;
+    while i < n {
+        acc += *d;
+        d = src;
+        i += 1;
+    }
+    acc
+}
+
+#[verify::test]
+pub fn sum_first_or_src_tests() {
+    assert!(sum_first_or_src(None, &3, 0) == 0);
+    assert!(sum_first_or_src(None, &3, 2) == 6);
+    assert!(sum_first_or_src(Some(&5), &3, 1) == 5);
+    assert!(sum_first_or_src(Some(&5), &3, 3) == 11);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -149,6 +178,18 @@ mod tests {
                 };
                 assert_eq!(decimal(&w, is_signed), std, "{s:?} {is_signed}");
                 assert_eq!(parse_i8(&w, is_signed), std, "{s:?} {is_signed}");
+            }
+        }
+        // `sum_first_or_src` adds the first value then `n - 1` times `src`
+        for o in [None, Some(0), Some(1), Some(5)] {
+            for src in 0..4u32 {
+                for n in 0..4u32 {
+                    let expected = match n {
+                        0 => 0,
+                        _ => o.unwrap_or(src) + (n - 1) * src,
+                    };
+                    assert_eq!(sum_first_or_src(o.as_ref(), &src, n), expected);
+                }
             }
         }
     }

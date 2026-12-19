@@ -687,12 +687,20 @@ let abs_split_markers (span : Meta.span) (ctx : eval_ctx) (abs : abs) : abs =
     avalues = List.concat (List.map (tavalue_split_marker span ctx) abs.avalues);
   }
 
+(** Whether a pair of a loan projector and a borrow projector with the
+    projection type [proj_ty], in an abstraction owning the regions [owned],
+    carries a value in the continuations of the abstraction: the continuations
+    only contain the projections of mutable borrows of the owned regions (see
+    {!add_abs_cont_to_abs}), as the projections of shared borrows give nothing
+    back. *)
+let proj_carries_value (ctx : eval_ctx) (owned : region_set) (proj_ty : ty) :
+    bool =
+  ty_has_mut_borrow_for_region_in_set ctx.type_ctx.type_infos owned proj_ty
+
 (** Auxiliary function for {!merge_abstractions}.
 
-    Phase 1 of the merge: we simplify all loan/borrow pairs, if a loan is in the
-    left abstraction and its corresponding borrow is in the right abstraction.
-
-    Important: this is asymmetric (the loan must be in the left abstraction).
+    Phase 1 of the merge: we simplify the loan/borrow pairs where the loan is in
+    one abstraction and its corresponding borrow is in the other one.
 
     Example:
     {[
@@ -700,11 +708,36 @@ let abs_split_markers (span : Meta.span) (ctx : eval_ctx) (abs : abs) : abs =
           ~~> abs1 { MB l1 }
     ]}
 
-    But:
+    Important: for the pairs which carry a value in the continuations (mutable
+    loans and borrows, and the projections of {!proj_carries_value}), this is
+    asymmetric: the loan must be in the left abstraction. The continuation of
+    the merged abstraction feeds the outputs of the right continuation (the
+    values given back by its borrows) to the inputs of the left continuation
+    (the values given back to its loans), and can not feed values in the other
+    direction (see {!merge_abs_conts_aux}). For instance:
     {[
       abs1 { MB l0 } |><| abs0 { ML l0, MB l1 }
           ~~> abs1 { MB l0, ML l0, MB l1 }
     ]}
+
+    The pairs which carry no value (shared loans and borrows, and projections of
+    shared borrows only) do not appear in the continuations: we simplify them
+    whichever abstraction holds the loan, so that the merge is symmetric for
+    them. For instance:
+    {[
+      abs1 { SB l0 } |><| abs0 { SL l0 v, MB l1 }
+          ~~> abs1 { SL l0 v, MB l1 }
+    ]}
+    This matters when each of the two abstractions holds a loan whose borrow is
+    in the other one: the pairs simplify in both directions, instead of leaving
+    a loan and its borrow in the merged abstraction (which can then never end).
+    This happens for instance when a join links two pairs of abstractions
+    crosswise (see [tests/src/join_shared_borrows.rs]).
+
+    The way we simplify a pair doesn't depend on its direction: we remove the
+    shared borrow (and keep the shared loan, which may have other borrows: it is
+    ended later if it has none, see {!end_endable_shared_loans_at_abs}), and we
+    remove both the loan projector and the borrow projector.
 
     We return the list of merged values.
 
@@ -781,13 +814,33 @@ let merge_abstractions_merge_loan_borrow_pairs (span : Meta.span)
     right_avalues := av :: !right_avalues
   in
 
+  (* Remove the left avalues which satisfy [pred], and return [true] if there
+     were some *)
+  let remove_left_avalues (pred : tavalue -> bool) : bool =
+    let removed, kept = List.partition pred !left_avalues in
+    left_avalues := kept;
+    removed <> []
+  in
+
   let rec add_avalue (av : tavalue) : unit =
     match av.value with
     | ALoan lc -> (
         match lc with
-        | AMutLoan _ | ASharedLoan _ ->
-            (* We simply add the value: we only merge loans coming from the *left*
-              (this one comes from the right) with borrows coming from the *right*. *)
+        | AMutLoan _ ->
+            (* We simply add the value: a mutable loan coming from the *right*
+               can't be merged with a borrow coming from the *left*, as the pair
+               carries a value. *)
+            push_right_avalue av
+        | ASharedLoan (pm, bid, _, _) ->
+            (* The pair carries no value: if the left abstraction holds
+               corresponding shared borrows we remove them (and keep the loan,
+               as when the loan comes from the left). *)
+            let is_borrow (av : tavalue) : bool =
+              match av.value with
+              | ABorrow (ASharedBorrow (pm', bid', _)) -> pm = pm' && bid = bid'
+              | _ -> false
+            in
+            let _ = remove_left_avalues is_borrow in
             push_right_avalue av
         | AEndedMutLoan { child; given_back; given_back_meta = _ } ->
             add_avalue child;
@@ -848,10 +901,30 @@ let merge_abstractions_merge_loan_borrow_pairs (span : Meta.span)
         end
     | ASymbolic (pm, proj) -> begin
         match proj with
-        | AProjLoans _ ->
-            (* We simply add the value: we only merge loans coming from the *left*
-               (this one comes from the right) with borrows coming from the *right*. *)
-            push_right_avalue av
+        | AProjLoans { proj; consumed; borrows } ->
+            [%sanity_check] span (consumed = []);
+            [%sanity_check] span (borrows = []);
+            if proj_carries_value ctx abs1.regions.owned proj.proj_ty then
+              (* We simply add the value: a loan projector coming from the
+               *right* can't be merged with a borrow projector coming from the
+               *left*, as the pair carries a value. *)
+              push_right_avalue av
+            else
+              (* The pair carries no value: if the left abstraction holds
+                 corresponding borrow projectors we remove them, together with
+                 the loan projector (as when the loan comes from the left). *)
+              let norm_proj_ty =
+                normalize_proj_ty abs1.regions.owned proj.proj_ty
+              in
+              let is_borrow (av : tavalue) : bool =
+                match av.value with
+                | ASymbolic (pm', AProjBorrows { proj = proj'; loans = _ }) ->
+                    pm = pm' && proj.sv_id = proj'.sv_id
+                    && normalize_proj_ty abs0.regions.owned proj'.proj_ty
+                       = norm_proj_ty
+                | _ -> false
+              in
+              if not (remove_left_avalues is_borrow) then push_right_avalue av
         | AProjBorrows { proj; loans } ->
             [%sanity_check] span (loans = []);
             (* Check if we need to eliminate it *)

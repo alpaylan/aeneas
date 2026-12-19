@@ -396,4 +396,56 @@ def parse_i8_tests : Result Unit := do
 /- Unit test for [join_shared_borrows::parse_i8_tests] -/
 #guard (parse_i8_tests).reducesTo ()
 
+/-- [join_shared_borrows::sum_first_or_src]: loop body 0:
+    Source: 'tests/src/join_shared_borrows.rs', lines 108:4-112:5
+    Visibility: public -/
+@[rust_loop_body]
+def sum_first_or_src_loop.body
+  (src : Std.U32) (n : Std.U32) (d : Std.U32) (acc : Std.U32) (i : Std.U32) :
+  Result (ControlFlow (Std.U32 × Std.U32 × Std.U32) Std.U32)
+  := do
+  if i < n
+  then let acc1 ← acc + d
+       let i1 ← i + 1#u32
+       ok (cont (src, acc1, i1))
+  else ok (done acc)
+
+/-- [join_shared_borrows::sum_first_or_src]: loop 0:
+    Source: 'tests/src/join_shared_borrows.rs', lines 108:4-112:5
+    Visibility: public -/
+@[rust_loop]
+def sum_first_or_src_loop
+  (src : Std.U32) (n : Std.U32) (d : Std.U32) (acc : Std.U32) (i : Std.U32) :
+  Result Std.U32
+  := do
+  loop
+    (fun (d1, acc1, i1) => sum_first_or_src_loop.body src n d1 acc1 i1)
+    (d, acc, i)
+
+/-- [join_shared_borrows::sum_first_or_src]:
+    Source: 'tests/src/join_shared_borrows.rs', lines 101:0-114:1
+    Visibility: public -/
+def sum_first_or_src
+  (o : Option Std.U32) (src : Std.U32) (n : Std.U32) : Result Std.U32 := do
+  let d ← match o with
+            | none => ok src
+            | some r => ok r
+  sum_first_or_src_loop src n d 0#u32 0#u32
+
+/-- [join_shared_borrows::sum_first_or_src_tests]:
+    Source: 'tests/src/join_shared_borrows.rs', lines 117:0-122:1
+    Visibility: public -/
+def sum_first_or_src_tests : Result Unit := do
+  let i ← sum_first_or_src none 3#u32 0#u32
+  massert (i = 0#u32)
+  let i1 ← sum_first_or_src none 3#u32 2#u32
+  massert (i1 = 6#u32)
+  let i2 ← sum_first_or_src (some 5#u32) 3#u32 1#u32
+  massert (i2 = 5#u32)
+  let i3 ← sum_first_or_src (some 5#u32) 3#u32 3#u32
+  massert (i3 = 11#u32)
+
+/- Unit test for [join_shared_borrows::sum_first_or_src_tests] -/
+#guard (sum_first_or_src_tests).reducesTo ()
+
 end join_shared_borrows

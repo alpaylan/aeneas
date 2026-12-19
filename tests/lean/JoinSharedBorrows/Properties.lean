@@ -39,4 +39,12 @@ def decimal (s : List Nat) (signed : Bool) : Option Int :=
 #guard (words [43, 45, 48, 49, 50, 55, 56, 97] 4).all fun w => [false, true].all fun signed =>
   (parse_i8 (bytes w) signed).reducesTo ((decimal w signed).map fun v => ⟨BitVec.ofInt _ v⟩)
 
+def u32 (n : Nat) : Std.U32 := ⟨BitVec.ofNat _ n⟩
+
+/-! `sum_first_or_src` adds the first value then `n - 1` times `src` -/
+#guard [none, some 0, some 1, some 5].all fun o => (List.range 4).all fun src =>
+  (List.range 4).all fun n =>
+    (sum_first_or_src (o.map u32) (u32 src) (u32 n)).reducesTo
+      (u32 (if n = 0 then 0 else o.getD src + (n - 1) * src))
+
 end join_shared_borrows

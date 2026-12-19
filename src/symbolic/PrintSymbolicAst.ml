@@ -39,6 +39,8 @@ let value_aggregate_to_string (env : fmt_env) (v : value_aggregate) : string =
       trait_ref_to_string env trait_ref ^ "." ^ name
   | VaDiscriminant sv ->
       "@discriminant(" ^ Values.symbolic_value_to_string env sv ^ ")"
+  | VaSliceLen sv ->
+      "@slice_len(" ^ Values.symbolic_value_to_string env sv ^ ")"
   | VaDynTrait (v, tr) ->
       "@castToDyn("
       ^ Values.tvalue_to_string env v

@@ -1382,6 +1382,7 @@ let builtin_pure_functions () : (pure_builtin_fun_id * string) list =
         (IndexAtIndex Array, "array_index_usize");
         (IndexMutAtIndex Slice, "slice_index_mut_usize");
         (IndexMutAtIndex Array, "array_index_mut_usize");
+        (SliceLen, "slice_len");
         (ToResult, "return");
       ]
   | Coq ->
@@ -1395,6 +1396,7 @@ let builtin_pure_functions () : (pure_builtin_fun_id * string) list =
         (IndexAtIndex Array, "array_index_usize");
         (IndexMutAtIndex Slice, "slice_index_mut_usize");
         (IndexMutAtIndex Array, "array_index_mut_usize");
+        (SliceLen, "slice_len");
         (ToResult, "return_");
       ]
   | Lean ->
@@ -1409,6 +1411,7 @@ let builtin_pure_functions () : (pure_builtin_fun_id * string) list =
         (IndexAtIndex Array, "Array.index_usize");
         (IndexMutAtIndex Slice, "Slice.index_mut_usize");
         (IndexMutAtIndex Array, "Array.index_mut_usize");
+        (SliceLen, "Slice.len");
         (ToResult, "lift");
         (ResultUnwrapMut, "core.result.Result.unwrap.mut");
         (GetTarget, "get_target");
@@ -1425,6 +1428,7 @@ let builtin_pure_functions () : (pure_builtin_fun_id * string) list =
         (IndexAtIndex Array, "array_index_usize");
         (IndexMutAtIndex Slice, "slice_index_mut_usize");
         (IndexMutAtIndex Array, "array_index_mut_usize");
+        (SliceLen, "slice_len");
         (ToResult, "return");
       ]
 

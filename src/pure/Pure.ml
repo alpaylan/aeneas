@@ -133,6 +133,9 @@ type pure_builtin_fun_id =
           which recognize lower-level standard library calls. *)
   | IndexMutAtIndex of array_or_slice
       (** Mutably index an array or slice with a [usize]. *)
+  | SliceLen
+      (** The length of a slice. Introduced when translating the metadata of a
+          pointer to a slice ([p.metadata], the lowering of [<[T]>::len]). *)
   | ToResult
       (** Lifts a pure expression to a monadic expression.
 

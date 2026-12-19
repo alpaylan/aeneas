@@ -344,6 +344,9 @@ and value_aggregate =
   | VaTraitConstValue of trait_ref * assoc_const_id
       (** A trait constant value *)
   | VaDiscriminant of symbolic_value  (** A discriminant read *)
+  | VaSliceLen of symbolic_value
+      (** The length of a slice, read as the metadata of a pointer to it
+          ([p.metadata] for [p : &[T]] or [p : &mut [T]]) *)
   | VaDynTrait of tvalue * trait_ref
       (** A dynamic trait. This gets inserted when we convert a box of an
           element of a known type to a box of an element of type [dyn] through

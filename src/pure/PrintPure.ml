@@ -867,6 +867,7 @@ let pure_builtin_fun_id_to_string (fid : pure_builtin_fun_id) : string =
       | Array -> "@arrayIndexMut"
       | Slice -> "@sliceIndexMut"
     end
+  | SliceLen -> "@sliceLen"
   | Discriminant -> "@discriminant"
   | ResultUnwrapMut -> "@resultUnwrapMut"
   | GetTarget -> "@getTarget"

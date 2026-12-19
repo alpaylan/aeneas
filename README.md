@@ -194,9 +194,20 @@ selects. For each builtin, the last of the `-no-builtin` and `-builtin` filters 
 it decides: `-no-builtin 'core::*' -builtin 'core::mem::replace'` translates `core` from its
 source except `core::mem::replace`, which still maps to the model `core.mem.replace`.
 
-Aeneas prints how many builtins each table lost, and warns about filters which select none.
-Select a trait together with its implementations (a `::*` filter on the trait's module does),
-otherwise the translated trait and the remaining models of its implementations disagree.
+A model is written in terms of the models of the items its interface mentions, so the filters
+are closed under these dependencies: a builtin whose item mentions, in its interface (the
+signature of a function, the fields of a type, the type of a global, the items of a trait or of
+a trait implementation), an item whose builtin is removed is removed too, until nothing
+changes. For instance `-no-builtin 'core::num::*'` removes the model of `core::num::FpCategory`,
+hence the models of `f32::classify` and `f64::classify`, which return it: the three are
+translated from their source. Likewise, removing a trait removes the models of its
+implementations. A `-builtin` filter which selects a removed builtin keeps it and the builtins
+which depend on it: `-no-builtin 'core::num::*' -builtin 'core::num::FpCategory'` keeps the
+models of `FpCategory` and of `classify`.
+
+Aeneas prints how many builtins each table lost, and which builtins it removed because they
+depend on a removed builtin. It warns about filters which select none, and about builtins that
+a `-builtin` filter selects but which depend on a removed builtin.
 
 Note that Aeneas automatically introduces the `rust_type`, etc. attributes when
 listing the missing external definitions in the `TypesExternal.lean`, etc. files:

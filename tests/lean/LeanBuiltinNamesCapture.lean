@@ -51,7 +51,7 @@ def Outcome.panic (self : Outcome) : Aeneas.Std.Result Std.U32 := do
   | Outcome.Bad => Aeneas.Std.Result.fail Aeneas.Std.Error.panic
 
 /-- [lean_builtin_names_capture::{lean_builtin_names_capture::Outcome}::checked]:
-    Source: 'tests/src/lean-builtin-names-capture.rs', lines 38:4-40:5
+    Source: 'tests/src/lean-builtin-names-capture.rs', lines 38:4-44:5
     Visibility: public -/
 def Outcome.checked (x : Std.U32) : Aeneas.Std.Result Outcome := do
   if x > 10#u32
@@ -60,19 +60,19 @@ def Outcome.checked (x : Std.U32) : Aeneas.Std.Result Outcome := do
        Aeneas.Std.Result.ok (Outcome.Good i)
 
 /-- [lean_builtin_names_capture::wrap::Result]
-    Source: 'tests/src/lean-builtin-names-capture.rs', lines 44:4-46:5
+    Source: 'tests/src/lean-builtin-names-capture.rs', lines 48:4-50:5
     Visibility: public -/
 structure wrap.Result where
   v : Std.U32
 
 /-- [lean_builtin_names_capture::wrap::{lean_builtin_names_capture::wrap::Result}::get]:
-    Source: 'tests/src/lean-builtin-names-capture.rs', lines 49:8-51:9
+    Source: 'tests/src/lean-builtin-names-capture.rs', lines 53:8-55:9
     Visibility: public -/
 def wrap.Result.get (self : wrap.Result) : Aeneas.Std.Result Std.U32 := do
   self.v + 1#u32
 
 /-- [lean_builtin_names_capture::use_them]:
-    Source: 'tests/src/lean-builtin-names-capture.rs', lines 55:0-58:1
+    Source: 'tests/src/lean-builtin-names-capture.rs', lines 59:0-62:1
     Visibility: public -/
 def use_them (x : Std.U32) : Aeneas.Std.Result Std.U32 := do
   let i ← wrap.Result.get { v := x }

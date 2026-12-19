@@ -8,7 +8,11 @@
 //! with a panic after the call (`InterpStatements.end_diverging_paths`).
 
 fn abort_with(x: u32) -> ! {
-    if x > 0 { panic!("positive") } else { panic!("zero") }
+    if x > 0 {
+        panic!("positive")
+    } else {
+        panic!("zero")
+    }
 }
 
 pub fn unwrap_or_fail(o: Option<u32>) -> u32 {

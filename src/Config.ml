@@ -94,14 +94,15 @@ let print_unknown_externals = ref false
     {!ExtractBuiltinFilter}), each with [true] for [-no-builtin]. For each
     builtin definition, the last filter which selects it decides: after a
     [-no-builtin] the item is not substituted (it is translated from its body,
-    or as an opaque definition), after a [-builtin] it is mapped to the model. *)
+    or as an opaque definition), after a [-builtin] it is mapped to the model.
+*)
 let builtin_filters : (string * bool) list ref = ref []
 
 (** Accept a crate in which the standard containers keep their allocator
-    parameter ([Vec<T, A>], [Box<T, A>], ...): a crate translated by Charon
-    with the options of its [aeneas] preset except [--hide-allocator]. Charon
-    records only the name of a preset, and an option can not be removed from
-    a preset, so such a crate is translated without a preset, with the options
+    parameter ([Vec<T, A>], [Box<T, A>], ...): a crate translated by Charon with
+    the options of its [aeneas] preset except [--hide-allocator]. Charon records
+    only the name of a preset, and an option can not be removed from a preset,
+    so such a crate is translated without a preset, with the options
     {!aeneas_preset_options_keeping_allocator}, and records no preset. *)
 let keep_allocator = ref false
 

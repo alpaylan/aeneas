@@ -41,7 +41,11 @@ pub fn nonzero_get(x: pattern_type!(u32 is 1..)) -> u32 {
 }
 
 pub fn nonzero_new(x: u32) -> Option<pattern_type!(u32 is 1..)> {
-    if x == 0 { None } else { Some(unsafe { core::mem::transmute(x) }) }
+    if x == 0 {
+        None
+    } else {
+        Some(unsafe { core::mem::transmute(x) })
+    }
 }
 
 fn is(o: Ordering, expected: i8) -> bool {

@@ -171,9 +171,9 @@ let () =
       ( "-keep-allocator",
         Arg.Set keep_allocator,
         " Accept a crate translated by Charon with the options of the `aeneas` \
-         preset except `--hide-allocator` (the containers keep their \
-         allocator parameter). Such a crate records no preset: call Charon \
-         without `--preset` and with: "
+         preset except `--hide-allocator` (the containers keep their allocator \
+         parameter). Such a crate records no preset: call Charon without \
+         `--preset` and with: "
         ^ String.concat " " aeneas_preset_options_keeping_allocator );
       ( "-print-unknown-externals",
         Arg.Set print_unknown_externals,

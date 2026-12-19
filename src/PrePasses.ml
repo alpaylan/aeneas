@@ -390,8 +390,8 @@ let update_array_default (crate : crate) : crate =
 
 exception FoundStatement of statement
 
-(** Expand the three-way comparison [dst := a cmp b] (MIR's [BinOp::Cmp], used by
-    [Ord::cmp] on the primitive types) into the comparisons it is defined by:
+(** Expand the three-way comparison [dst := a cmp b] (MIR's [BinOp::Cmp], used
+    by [Ord::cmp] on the primitive types) into the comparisons it is defined by:
 
     {[
       lt := a < b;
@@ -465,8 +465,7 @@ let expand_three_way_compare (crate : crate) (f : fun_decl) : fun_decl =
             fallback = Some (BranchId.of_int 0);
           }
         in
-        mk_st span
-          (Switch (data, [ mk_block span then_; mk_block span else_ ]))
+        mk_st span (Switch (data, [ mk_block span then_; mk_block span else_ ]))
       in
       let expand (st : statement) : statement list =
         match st.kind with
@@ -482,9 +481,9 @@ let expand_three_way_compare (crate : crate) (f : fun_decl) : fun_decl =
                 in
                 let lt = fresh_bool "lt" and eq = fresh_bool "eq" in
                 [
-                  mk_st span
-                    (Assign (lt, BinaryOp (Lt, reread a, reread b)));
-                  mk_if span lt [ set less ]
+                  mk_st span (Assign (lt, BinaryOp (Lt, reread a, reread b)));
+                  mk_if span lt
+                    [ set less ]
                     [
                       mk_st span
                         (Assign (eq, BinaryOp (Eq, reread a, reread b)));
@@ -497,7 +496,10 @@ let expand_three_way_compare (crate : crate) (f : fun_decl) : fun_decl =
       if !new_locals = [] then f
       else
         let locals =
-          { body.locals with locals = body.locals.locals @ List.rev !new_locals }
+          {
+            body.locals with
+            locals = body.locals.locals @ List.rev !new_locals;
+          }
         in
         { f with body = StructuredBody { body with body = body_body; locals } }
   | _ -> f
@@ -509,8 +511,8 @@ let expand_three_way_compare (crate : crate) (f : fun_decl) : fun_decl =
     pass rewrites [break i] and [continue i] with [i >= 1] (Rust's
     [break 'outer] and [continue 'outer]).
 
-    A [return] from a nested loop is not handled: the return value would have
-    to be carried out of the inner loop, and the join at the loop exit makes it
+    A [return] from a nested loop is not handled: the return value would have to
+    be carried out of the inner loop, and the join at the loop exit makes it
     undefined on the paths that do not return.
 
     For each loop that contains such jumps (outside of its own inner loops), we
@@ -648,8 +650,7 @@ let eliminate_outer_jumps (_ : crate) (f : fun_decl) : fun_decl =
         List.map lift_jump epilogue
       in
       (* A loop statement whose inner loops were processed. *)
-      let process_loop (st : statement) (body : block) :
-          statement list =
+      let process_loop (st : statement) (body : block) : statement list =
         let has_escapes =
           let visitor =
             object
@@ -712,7 +713,10 @@ let eliminate_outer_jumps (_ : crate) (f : fun_decl) : fun_decl =
       if !new_locals = [] then f
       else
         let locals =
-          { body.locals with locals = body.locals.locals @ List.rev !new_locals }
+          {
+            body.locals with
+            locals = body.locals.locals @ List.rev !new_locals;
+          }
         in
         { f with body = StructuredBody { body with body = body_body; locals } }
   | _ -> f
@@ -729,21 +733,21 @@ let eliminate_outer_jumps (_ : crate) (f : fun_decl) : fun_decl =
       drop self
     ]}
     (in [Result::ok], [Result::unwrap_or], [Option::zip], ...). The interpreter
-    joins the paths after the first switch: [self] is [Ok ⊥] on one and
-    [Err e] on the other, which join to [⊥], and the second switch reads that
+    joins the paths after the first switch: [self] is [Ok ⊥] on one and [Err e]
+    on the other, which join to [⊥], and the second switch reads that
     discriminant. We rewrite the body with two rules.
 
     - Distribution: sequential composition distributes over the branches,
-      [switch e {A; B}; M; S] is [switch e {A; M; S, B; M; S}]. We distribute
-      a switch [S] on the discriminant of [p] over an earlier switch which
-      tests that discriminant (itself, or in a branch, at any depth of
-      switches), when the statements in between do not write [p].
+      [switch e {A; B}; M; S] is [switch e {A; M; S, B; M; S}]. We distribute a
+      switch [S] on the discriminant of [p] over an earlier switch which tests
+      that discriminant (itself, or in a branch, at any depth of switches), when
+      the statements in between do not write [p].
     - Collapse: in the branch of a switch on the discriminant of [p], a switch
       on the same discriminant takes the branch of the variants of the outer
-      branch, as long as nothing writes [p] (nor a place it is part of: moving
-      a field out of an enum does not change its discriminant). A branch which
-      stands for several variants (several values, or the fallback) must
-      select a single branch, else the inner switch is kept.
+      branch, as long as nothing writes [p] (nor a place it is part of: moving a
+      field out of an enum does not change its discriminant). A branch which
+      stands for several variants (several values, or the fallback) must select
+      a single branch, else the inner switch is kept.
 
     The duplicated statements get fresh identifiers in a later pass. A branch
     may end with a jump: what we append is then unreachable, as [S] was on that
@@ -874,9 +878,8 @@ let fuse_discriminant_switches (_ : crate) (f : fun_decl) : fun_decl =
       | [] -> None
       | s :: rest -> (
           match switch_on s with
-          | Some (p, _, _)
-            when tests p s1 && not (List.exists (writes p) acc) ->
-              Some (List.rev acc, s, rest)
+          | Some (p, _, _) when tests p s1 && not (List.exists (writes p) acc)
+            -> Some (List.rev acc, s, rest)
           | _ -> go (s :: acc) rest)
     in
     go [] sts
@@ -3037,9 +3040,8 @@ let fix_anon_const_initializers (crate : crate) (f : fun_decl) : fun_decl =
 
     We remove the trait clauses of every intrinsic which is not mapped to a
     builtin definition (the builtins have a fixed signature), and whose
-    signature does not refer to them (through associated types, for
-    instance), together with the corresponding trait references at the call
-    sites. *)
+    signature does not refer to them (through associated types, for instance),
+    together with the corresponding trait references at the call sites. *)
 let erase_intrinsic_trait_clauses (crate : crate) : crate =
   let ctx = Charon.NameMatcher.ctx_from_crate crate in
   let refers_to_clauses (f : fun_decl) : bool =
@@ -3071,7 +3073,9 @@ let erase_intrinsic_trait_clauses (crate : crate) : crate =
   if FunDeclId.Map.is_empty erased then crate
   else
     let is_erased id = FunDeclId.Map.mem id erased in
-    let erase_args (generics : generic_args) = { generics with trait_refs = [] } in
+    let erase_args (generics : generic_args) =
+      { generics with trait_refs = [] }
+    in
     let visitor =
       object
         inherit [_] map_crate as super
@@ -3139,19 +3143,24 @@ let split_mixed_groups (crate : crate) : crate =
     in
     (match id with
     | IdType i ->
-        Option.iter (visitor#visit_type_decl ())
+        Option.iter
+          (visitor#visit_type_decl ())
           (TypeDeclId.Map.find_opt i crate.type_decls)
     | IdFun i ->
-        Option.iter (visitor#visit_fun_decl ())
+        Option.iter
+          (visitor#visit_fun_decl ())
           (FunDeclId.Map.find_opt i crate.fun_decls)
     | IdGlobal i ->
-        Option.iter (visitor#visit_global_decl ())
+        Option.iter
+          (visitor#visit_global_decl ())
           (GlobalDeclId.Map.find_opt i crate.global_decls)
     | IdTraitDecl i ->
-        Option.iter (visitor#visit_trait_decl ())
+        Option.iter
+          (visitor#visit_trait_decl ())
           (TraitDeclId.Map.find_opt i crate.trait_decls)
     | IdTraitImpl i ->
-        Option.iter (visitor#visit_trait_impl ())
+        Option.iter
+          (visitor#visit_trait_impl ())
           (TraitImplId.Map.find_opt i crate.trait_impls));
     (!deps, !self_refs > 1)
   in
@@ -3165,11 +3174,31 @@ let split_mixed_groups (crate : crate) : crate =
     in
     let all f = List.filter_map f ids in
     let n = List.length ids in
-    let types = all (function IdType i -> Some i | _ -> None) in
-    let funs = all (function IdFun i -> Some i | _ -> None) in
-    let globals = all (function IdGlobal i -> Some i | _ -> None) in
-    let trait_decls = all (function IdTraitDecl i -> Some i | _ -> None) in
-    let trait_impls = all (function IdTraitImpl i -> Some i | _ -> None) in
+    let types =
+      all (function
+        | IdType i -> Some i
+        | _ -> None)
+    in
+    let funs =
+      all (function
+        | IdFun i -> Some i
+        | _ -> None)
+    in
+    let globals =
+      all (function
+        | IdGlobal i -> Some i
+        | _ -> None)
+    in
+    let trait_decls =
+      all (function
+        | IdTraitDecl i -> Some i
+        | _ -> None)
+    in
+    let trait_impls =
+      all (function
+        | IdTraitImpl i -> Some i
+        | _ -> None)
+    in
     if List.length types = n then TypeGroup (mk types)
     else if List.length funs = n then FunGroup (mk funs)
     else if List.length globals = n then GlobalGroup (mk globals)
@@ -3201,7 +3230,8 @@ let split_mixed_groups (crate : crate) : crate =
     let sccs =
       Scc.compute
         (List.map
-           (fun (id, (deps, _)) -> (id, Scc.S.of_list (Meta.AnyDeclIdSet.elements deps)))
+           (fun (id, (deps, _)) ->
+             (id, Scc.S.of_list (Meta.AnyDeclIdSet.elements deps)))
            deps)
     in
     List.map
@@ -3235,9 +3265,10 @@ let split_mixed_groups (crate : crate) : crate =
     builtin box. The model of a box is its content, and the global allocator is
     a stateless, zero-sized value, so the model of [Box<T, Global>] is that of
     [Box<T>] (we also remove the trait reference [Global: Allocator] of the
-    box's clause, in types and in the names of the impl blocks of [Box<T>]). A box with any other allocator is kept as it is: its allocator
-    may have a state, which the model would lose, and its translation reports
-    the box as unsupported. *)
+    box's clause, in types and in the names of the impl blocks of [Box<T>]). A
+    box with any other allocator is kept as it is: its allocator may have a
+    state, which the model would lose, and its translation reports the box as
+    unsupported. *)
 let erase_box_global_allocator (crate : crate) : crate =
   let global = NameMatcher.parse_pattern "alloc::alloc::Global" in
   let match_name = ExtractName.match_name crate in
@@ -3288,11 +3319,11 @@ let erase_box_global_allocator (crate : crate) : crate =
 
 (** Replace every pattern type [T is pat] by its base type [T].
 
-    A pattern type is representationally identical to its base type; the
-    pattern only restricts its valid values (e.g. the niche types of
-    [NonZero]). The model keeps the values and forgets the restriction: every
-    behaviour of the program is still a behaviour of the model, which is what
-    the translation of a type requires.
+    A pattern type is representationally identical to its base type; the pattern
+    only restricts its valid values (e.g. the niche types of [NonZero]). The
+    model keeps the values and forgets the restriction: every behaviour of the
+    program is still a behaviour of the model, which is what the translation of
+    a type requires.
 
     A transmute between a pattern type and its base type becomes a transmute
     from a type to itself, which this pass also replaces by the identity. *)

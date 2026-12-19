@@ -1243,13 +1243,12 @@ and eval_switch_with_join (config : config) (span : Meta.span)
     gives the call no successor and Charon translates it as the last statement
     of its block, so a path which "continues" after it (result [Unit]) would
     reach the end of the enclosing body without a [return]. We end those paths
-    with a panic: the synthesized code still performs the call, whose failure
-    or divergence is what the caller observes, and the panic after it is
+    with a panic: the synthesized code still performs the call, whose failure or
+    divergence is what the caller observes, and the panic after it is
     unreachable. *)
 and end_diverging_paths (config : config) (span : Meta.span)
-    (resl : (eval_ctx * statement_eval_res) list)
-    (cc : SA.expr list -> SA.expr) :
-    (eval_ctx * statement_eval_res) list * (SA.expr list -> SA.expr) =
+    (resl : (eval_ctx * statement_eval_res) list) (cc : SA.expr list -> SA.expr)
+    : (eval_ctx * statement_eval_res) list * (SA.expr list -> SA.expr) =
   let diverges ((_, res) : eval_ctx * statement_eval_res) = res = Unit in
   match config.mode with
   | ConcreteMode ->

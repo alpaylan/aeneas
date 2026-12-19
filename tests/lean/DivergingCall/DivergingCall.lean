@@ -21,13 +21,13 @@ set_option maxRecDepth 2048
 namespace diverging_call
 
 /-- [diverging_call::abort_with]:
-    Source: 'tests/src/diverging_call.rs', lines 10:0-12:1 -/
+    Source: 'tests/src/diverging_call.rs', lines 10:0-16:1 -/
 def abort_with (x : Std.U32) : Result Never := do
   massert (x > 0#u32)
   fail panic
 
 /-- [diverging_call::unwrap_or_fail]:
-    Source: 'tests/src/diverging_call.rs', lines 14:0-19:1
+    Source: 'tests/src/diverging_call.rs', lines 18:0-23:1
     Visibility: public -/
 def unwrap_or_fail (o : Option Std.U32) : Result Std.U32 := do
   match o with
@@ -36,7 +36,7 @@ def unwrap_or_fail (o : Option Std.U32) : Result Std.U32 := do
   | some v => ok v
 
 /-- [diverging_call::checked_double]:
-    Source: 'tests/src/diverging_call.rs', lines 22:0-28:1
+    Source: 'tests/src/diverging_call.rs', lines 26:0-32:1
     Visibility: public -/
 def checked_double (x : Std.U32) : Result Std.U32 := do
   if x > 1000#u32
@@ -46,7 +46,7 @@ def checked_double (x : Std.U32) : Result Std.U32 := do
   else x * 2#u32
 
 /-- [diverging_call::test_diverging_call]:
-    Source: 'tests/src/diverging_call.rs', lines 31:0-34:1
+    Source: 'tests/src/diverging_call.rs', lines 35:0-38:1
     Visibility: public -/
 def test_diverging_call : Result Unit := do
   let i ← unwrap_or_fail (some 3#u32)

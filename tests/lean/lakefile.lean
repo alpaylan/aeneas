@@ -65,6 +65,9 @@ package «tests» {}
 @[default_target] lean_lib FloatHypot
 @[default_target] lean_lib FloatLibrary
 @[default_target] lean_lib FloatNan
+@[default_target] lean_lib FloatNoBuiltinNumKeepFpCategory
+@[default_target] lean_lib FloatNoBuiltinNumModel
+@[default_target] lean_lib FloatNoBuiltinNumSource
 @[default_target] lean_lib FloatPlatform
 @[default_target] lean_lib FloatRecipeSmoke
 @[default_target] lean_lib FloatRem
@@ -148,6 +151,7 @@ package «tests» {}
 @[default_target] lean_lib NestedBorrows
 @[default_target] lean_lib NestedSharedBorrows
 @[default_target] lean_lib NoBuiltin
+@[default_target] lean_lib NoBuiltinClosure
 @[default_target] lean_lib NoBuiltinExact
 @[default_target] lean_lib NoNestedBorrows
 @[default_target] lean_lib OpaqueMutRegion

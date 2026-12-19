@@ -121,6 +121,48 @@ pub fn sum_first_or_src_tests() {
     assert!(sum_first_or_src(Some(&5), &3, 3) == 11);
 }
 
+/// A bound of a range, as `core::ops::Bound`.
+pub enum Bnd<T> {
+    Included(T),
+    Excluded(T),
+    Unbounded,
+}
+
+/// The bound with a borrow of the value of `b`.
+pub fn bnd_as_ref(b: &Bnd<i32>) -> Bnd<&i32> {
+    match b {
+        Bnd::Included(x) => Bnd::Included(x),
+        Bnd::Excluded(x) => Bnd::Excluded(x),
+        Bnd::Unbounded => Bnd::Unbounded,
+    }
+}
+
+/// The body of `RangeBounds::contains`, on bounds given as arguments: two matches on the bounds,
+/// joined by `&&`.
+///
+/// The arms `Included` and `Excluded` of the first match hold different shared borrows: the join
+/// of the bound is a fresh symbolic value, whose region abstraction holds these shared borrows.
+pub fn bounds_contain(start: Bnd<&i32>, end: Bnd<&i32>, item: &i32) -> bool {
+    (match start {
+        Bnd::Included(start) => start <= item,
+        Bnd::Excluded(start) => start < item,
+        Bnd::Unbounded => true,
+    }) && (match end {
+        Bnd::Included(end) => item <= end,
+        Bnd::Excluded(end) => item < end,
+        Bnd::Unbounded => true,
+    })
+}
+
+#[verify::test]
+pub fn bounds_contain_tests() {
+    assert!(bounds_contain(Bnd::Included(&0), Bnd::Excluded(&2), &0));
+    assert!(bounds_contain(Bnd::Included(&0), Bnd::Excluded(&2), &1));
+    assert!(!bounds_contain(Bnd::Included(&0), Bnd::Excluded(&2), &2));
+    assert!(!bounds_contain(Bnd::Excluded(&0), Bnd::Unbounded, &0));
+    assert!(bounds_contain(Bnd::Unbounded, Bnd::Included(&-3), &-3));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -162,6 +204,32 @@ mod tests {
         i8::try_from(if negative { -v } else { v }).ok()
     }
 
+    /// The bounds with the values `-4, -2, 0, 2, 4`.
+    fn bnds() -> Vec<Bnd<i32>> {
+        let mut bs = vec![Bnd::Unbounded];
+        for v in [-4, -2, 0, 2, 4] {
+            bs.push(Bnd::Included(v));
+            bs.push(Bnd::Excluded(v));
+        }
+        bs
+    }
+
+    /// Whether `item` is within the bounds: the closed form of
+    /// `tests/lean/JoinSharedBorrows/Properties.lean`.
+    fn within(start: &Bnd<i32>, end: &Bnd<i32>, item: i32) -> bool {
+        let after_start = match start {
+            Bnd::Included(s) => *s <= item,
+            Bnd::Excluded(s) => *s < item,
+            Bnd::Unbounded => true,
+        };
+        let before_end = match end {
+            Bnd::Included(e) => item <= *e,
+            Bnd::Excluded(e) => item < *e,
+            Bnd::Unbounded => true,
+        };
+        after_start && before_end
+    }
+
     /// The closed forms of the functions, on small domains (checked on the translation by the
     /// `#guard`s of `tests/lean/JoinSharedBorrows/Properties.lean`).
     #[test]
@@ -189,6 +257,16 @@ mod tests {
                         _ => o.unwrap_or(src) + (n - 1) * src,
                     };
                     assert_eq!(sum_first_or_src(o.as_ref(), &src, n), expected);
+                }
+            }
+        }
+        // The items within the bounds
+        for start in bnds() {
+            for end in bnds() {
+                for item in -5..=5 {
+                    let s = bnd_as_ref(&start);
+                    let e = bnd_as_ref(&end);
+                    assert_eq!(bounds_contain(s, e, &item), within(&start, &end, item));
                 }
             }
         }

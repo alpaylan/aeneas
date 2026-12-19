@@ -448,4 +448,64 @@ def sum_first_or_src_tests : Result Unit := do
 /- Unit test for [join_shared_borrows::sum_first_or_src_tests] -/
 #guard (sum_first_or_src_tests).reducesTo ()
 
+/-- [join_shared_borrows::Bnd]
+    Source: 'tests/src/join_shared_borrows.rs', lines 125:0-129:1
+    Visibility: public -/
+@[discriminant isize]
+inductive Bnd (T : Type _) where
+| Included : T → Bnd T
+| Excluded : T → Bnd T
+| Unbounded : Bnd T
+
+/-- [join_shared_borrows::bnd_as_ref]:
+    Source: 'tests/src/join_shared_borrows.rs', lines 132:0-138:1
+    Visibility: public -/
+def bnd_as_ref (b : Bnd Std.I32) : Result (Bnd Std.I32) := do
+  match b with
+  | Bnd.Included _ => ok b
+  | Bnd.Excluded _ => ok b
+  | Bnd.Unbounded => ok Bnd.Unbounded
+
+/-- [join_shared_borrows::bounds_contain]:
+    Source: 'tests/src/join_shared_borrows.rs', lines 145:0-155:1
+    Visibility: public -/
+def bounds_contain
+  (start : Bnd Std.I32) («end» : Bnd Std.I32) (item : Std.I32) :
+  Result Bool
+  := do
+  let b ←
+    match start with
+    | Bnd.Included start1 =>
+      core.cmp.impls.PartialOrdShared.le core.cmp.PartialOrdI32 start1 item
+    | Bnd.Excluded start1 =>
+      core.cmp.impls.PartialOrdShared.lt core.cmp.PartialOrdI32 start1 item
+    | Bnd.Unbounded => ok true
+  if b
+  then
+    match «end» with
+    | Bnd.Included end1 =>
+      core.cmp.impls.PartialOrdShared.le core.cmp.PartialOrdI32 item end1
+    | Bnd.Excluded end1 =>
+      core.cmp.impls.PartialOrdShared.lt core.cmp.PartialOrdI32 item end1
+    | Bnd.Unbounded => ok true
+  else ok false
+
+/-- [join_shared_borrows::bounds_contain_tests]:
+    Source: 'tests/src/join_shared_borrows.rs', lines 158:0-164:1
+    Visibility: public -/
+def bounds_contain_tests : Result Unit := do
+  let b ← bounds_contain (Bnd.Included 0#i32) (Bnd.Excluded 2#i32) 0#i32
+  massert b
+  let b1 ← bounds_contain (Bnd.Included 0#i32) (Bnd.Excluded 2#i32) 1#i32
+  massert b1
+  let b2 ← bounds_contain (Bnd.Included 0#i32) (Bnd.Excluded 2#i32) 2#i32
+  massert (¬ b2)
+  let b3 ← bounds_contain (Bnd.Excluded 0#i32) Bnd.Unbounded 0#i32
+  massert (¬ b3)
+  let b4 ← bounds_contain Bnd.Unbounded (Bnd.Included (-3)#i32) (-3)#i32
+  massert b4
+
+/- Unit test for [join_shared_borrows::bounds_contain_tests] -/
+#guard (bounds_contain_tests).reducesTo ()
+
 end join_shared_borrows

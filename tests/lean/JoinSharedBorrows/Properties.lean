@@ -47,4 +47,34 @@ def u32 (n : Nat) : Std.U32 := ⟨BitVec.ofNat _ n⟩
     (sum_first_or_src (o.map u32) (u32 src) (u32 n)).reducesTo
       (u32 (if n = 0 then 0 else o.getD src + (n - 1) * src))
 
+def i32 (v : Int) : Std.I32 := ⟨BitVec.ofInt _ v⟩
+
+/-- The bounds with the values `-4, -2, 0, 2, 4`. -/
+def bnds : List (Bnd Int) :=
+  .Unbounded :: [-4, -2, 0, 2, 4].flatMap fun v => [.Included v, .Excluded v]
+
+def Bnd.toI32 : Bnd Int → Bnd Std.I32
+  | .Included v => .Included (i32 v)
+  | .Excluded v => .Excluded (i32 v)
+  | .Unbounded => .Unbounded
+
+/-- Whether `item` is within the bounds: the closed form `within` of the native test. -/
+def within (start «end» : Bnd Int) (item : Int) : Bool :=
+  let afterStart := match start with
+    | .Included s => s ≤ item
+    | .Excluded s => s < item
+    | .Unbounded => true
+  let beforeEnd := match «end» with
+    | .Included e => item ≤ e
+    | .Excluded e => item < e
+    | .Unbounded => true
+  afterStart && beforeEnd
+
+/-- The items `-5, ..., 5`. -/
+def items : List Int := (List.range 11).map fun i => (i : Int) - 5
+
+/-! `bounds_contain` holds for the items within the bounds -/
+#guard bnds.all fun start => bnds.all fun «end» => items.all fun item =>
+  (bounds_contain start.toI32 «end».toI32 (i32 item)).reducesTo (within start «end» item)
+
 end join_shared_borrows

@@ -57,6 +57,7 @@ package «tests» {}
 @[default_target] lean_lib EnumLargeDiscriminant
 @[default_target] lean_lib EnumNegativeDiscriminant
 @[default_target] lean_lib FnItemArg
+@[default_target] lean_lib FnItemImplNames
 @[default_target] lean_lib FnPtrGeneric
 @[default_target] lean_lib FromTo
 @[default_target] lean_lib FusedDiscriminantSwitches

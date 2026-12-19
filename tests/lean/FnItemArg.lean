@@ -35,7 +35,7 @@ axiom core.option.Option.Some.constructor
     Name pattern: [core::option::Option::{core::ops::function::FnOnce<@, (@T), core::option::Option<@T>>}::call_once] -/
 @[rust_fun
   "core::option::Option::{core::ops::function::FnOnce<@, (@T), core::option::Option<@T>>}::call_once"]
-axiom P.Insts.CoreOpsFunctionFnOnceTupleTOption.call_once
+axiom core.option.Option.Some.Insts.CoreOpsFunctionFnOnceTupleTOption.call_once
   {T : Type _} : (T → Result (Option T)) → T → Result (Option T)
 
 /-- Trait implementation: [core::option::Option::{impl core::ops::function::FnOnce<(T,), core::option::Option<T>> for core::option::Option::Some<T>}]
@@ -43,16 +43,19 @@ axiom P.Insts.CoreOpsFunctionFnOnceTupleTOption.call_once
     Name pattern: [core::ops::function::FnOnce<@, (@T), core::option::Option<@T>>] -/
 @[reducible, rust_trait_impl
   "core::ops::function::FnOnce<@, (@T), core::option::Option<@T>>"]
-def P.Insts.CoreOpsFunctionFnOnceTupleTOption (T : Type _) :
-  core.ops.function.FnOnce (T → Result (Option T)) T (Option T) := {
-  call_once := P.Insts.CoreOpsFunctionFnOnceTupleTOption.call_once
+def core.option.Option.Some.Insts.CoreOpsFunctionFnOnceTupleTOption (T :
+  Type _) : core.ops.function.FnOnce (T → Result (Option T)) T (Option T)
+  := {
+  call_once :=
+    core.option.Option.Some.Insts.CoreOpsFunctionFnOnceTupleTOption.call_once
 }
 
 /-- [fn_item_arg::wrap_all]:
     Source: 'tests/src/fn-item-arg.rs', lines 5:0-7:1
     Visibility: public -/
 def wrap_all (x : Option Std.U32) : Result (Option (Option Std.U32)) := do
-  core.option.Option.map (P.Insts.CoreOpsFunctionFnOnceTupleTOption Std.U32) x
+  core.option.Option.map
+    (core.option.Option.Some.Insts.CoreOpsFunctionFnOnceTupleTOption Std.U32) x
     (core.option.Option.Some.constructor)
 
 end fn_item_arg

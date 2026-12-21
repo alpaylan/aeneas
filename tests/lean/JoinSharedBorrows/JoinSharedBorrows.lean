@@ -21,7 +21,7 @@ set_option maxRecDepth 2048
 namespace join_shared_borrows
 
 /-- [join_shared_borrows::to_digit]:
-    Source: 'tests/src/join_shared_borrows.rs', lines 18:0-21:1 -/
+    Source: 'tests/src/join_shared_borrows.rs', lines 18:0-25:1 -/
 def to_digit (c : Std.U8) : Result (Option Std.I8) := do
   let d ← lift (core.num.U8.wrapping_sub c 48#u8)
   if d < 10#u8
@@ -30,7 +30,7 @@ def to_digit (c : Std.U8) : Result (Option Std.I8) := do
   else ok none
 
 /-- [join_shared_borrows::parse_i8]: loop body 0:
-    Source: 'tests/src/join_shared_borrows.rs', lines 1:0-76:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 1:0-80:1
     Visibility: public -/
 @[rust_loop_body]
 def parse_i8_loop0.body
@@ -64,7 +64,7 @@ def parse_i8_loop0.body
   else ok (done (some result))
 
 /-- [join_shared_borrows::parse_i8]: loop 0:
-    Source: 'tests/src/join_shared_borrows.rs', lines 1:0-76:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 1:0-80:1
     Visibility: public -/
 @[rust_loop]
 def parse_i8_loop0
@@ -74,7 +74,7 @@ def parse_i8_loop0
     (digits, result)
 
 /-- [join_shared_borrows::parse_i8]: loop body 1:
-    Source: 'tests/src/join_shared_borrows.rs', lines 1:0-76:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 1:0-80:1
     Visibility: public -/
 @[rust_loop_body]
 def parse_i8_loop1.body
@@ -108,7 +108,7 @@ def parse_i8_loop1.body
   else ok (done (some result))
 
 /-- [join_shared_borrows::parse_i8]: loop 1:
-    Source: 'tests/src/join_shared_borrows.rs', lines 1:0-76:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 1:0-80:1
     Visibility: public -/
 @[rust_loop]
 def parse_i8_loop1
@@ -118,7 +118,7 @@ def parse_i8_loop1
     (digits, result)
 
 /-- [join_shared_borrows::parse_i8]: loop body 2:
-    Source: 'tests/src/join_shared_borrows.rs', lines 1:0-76:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 1:0-80:1
     Visibility: public -/
 @[rust_loop_body]
 def parse_i8_loop2.body
@@ -152,7 +152,7 @@ def parse_i8_loop2.body
   else ok (done (some result))
 
 /-- [join_shared_borrows::parse_i8]: loop 2:
-    Source: 'tests/src/join_shared_borrows.rs', lines 1:0-76:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 1:0-80:1
     Visibility: public -/
 @[rust_loop]
 def parse_i8_loop2
@@ -162,7 +162,7 @@ def parse_i8_loop2
     (digits, result)
 
 /-- [join_shared_borrows::parse_i8]: loop body 3:
-    Source: 'tests/src/join_shared_borrows.rs', lines 1:0-76:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 1:0-80:1
     Visibility: public -/
 @[rust_loop_body]
 def parse_i8_loop3.body
@@ -196,7 +196,7 @@ def parse_i8_loop3.body
   else ok (done (some result))
 
 /-- [join_shared_borrows::parse_i8]: loop 3:
-    Source: 'tests/src/join_shared_borrows.rs', lines 1:0-76:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 1:0-80:1
     Visibility: public -/
 @[rust_loop]
 def parse_i8_loop3
@@ -206,7 +206,7 @@ def parse_i8_loop3
     (digits, result)
 
 /-- [join_shared_borrows::parse_i8]:
-    Source: 'tests/src/join_shared_borrows.rs', lines 29:0-76:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 33:0-80:1
     Visibility: public -/
 def parse_i8
   (src : Slice Std.U8) (is_signed : Bool) : Result (Option Std.I8) := do
@@ -293,7 +293,7 @@ def parse_i8
       else parse_i8_loop3 digits 0#i8
 
 /-- [join_shared_borrows::parse_i8_tests]:
-    Source: 'tests/src/join_shared_borrows.rs', lines 79:0-93:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 83:0-97:1
     Visibility: public -/
 def parse_i8_tests : Result Unit := do
   let s ← lift (Array.to_slice (Std.Array.empty Std.U8))
@@ -397,7 +397,7 @@ def parse_i8_tests : Result Unit := do
 #guard (parse_i8_tests).reducesTo ()
 
 /-- [join_shared_borrows::sum_first_or_src]: loop body 0:
-    Source: 'tests/src/join_shared_borrows.rs', lines 108:4-112:5
+    Source: 'tests/src/join_shared_borrows.rs', lines 112:4-116:5
     Visibility: public -/
 @[rust_loop_body]
 def sum_first_or_src_loop.body
@@ -411,7 +411,7 @@ def sum_first_or_src_loop.body
   else ok (done acc)
 
 /-- [join_shared_borrows::sum_first_or_src]: loop 0:
-    Source: 'tests/src/join_shared_borrows.rs', lines 108:4-112:5
+    Source: 'tests/src/join_shared_borrows.rs', lines 112:4-116:5
     Visibility: public -/
 @[rust_loop]
 def sum_first_or_src_loop
@@ -423,7 +423,7 @@ def sum_first_or_src_loop
     (d, acc, i)
 
 /-- [join_shared_borrows::sum_first_or_src]:
-    Source: 'tests/src/join_shared_borrows.rs', lines 101:0-114:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 105:0-118:1
     Visibility: public -/
 def sum_first_or_src
   (o : Option Std.U32) (src : Std.U32) (n : Std.U32) : Result Std.U32 := do
@@ -433,7 +433,7 @@ def sum_first_or_src
   sum_first_or_src_loop src n d 0#u32 0#u32
 
 /-- [join_shared_borrows::sum_first_or_src_tests]:
-    Source: 'tests/src/join_shared_borrows.rs', lines 117:0-122:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 121:0-126:1
     Visibility: public -/
 def sum_first_or_src_tests : Result Unit := do
   let i ← sum_first_or_src none 3#u32 0#u32
@@ -449,7 +449,7 @@ def sum_first_or_src_tests : Result Unit := do
 #guard (sum_first_or_src_tests).reducesTo ()
 
 /-- [join_shared_borrows::Bnd]
-    Source: 'tests/src/join_shared_borrows.rs', lines 125:0-129:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 129:0-133:1
     Visibility: public -/
 @[discriminant isize]
 inductive Bnd (T : Type _) where
@@ -458,7 +458,7 @@ inductive Bnd (T : Type _) where
 | Unbounded : Bnd T
 
 /-- [join_shared_borrows::bnd_as_ref]:
-    Source: 'tests/src/join_shared_borrows.rs', lines 132:0-138:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 136:0-142:1
     Visibility: public -/
 def bnd_as_ref (b : Bnd Std.I32) : Result (Bnd Std.I32) := do
   match b with
@@ -467,7 +467,7 @@ def bnd_as_ref (b : Bnd Std.I32) : Result (Bnd Std.I32) := do
   | Bnd.Unbounded => ok Bnd.Unbounded
 
 /-- [join_shared_borrows::bounds_contain]:
-    Source: 'tests/src/join_shared_borrows.rs', lines 145:0-155:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 149:0-159:1
     Visibility: public -/
 def bounds_contain
   (start : Bnd Std.I32) («end» : Bnd Std.I32) (item : Std.I32) :
@@ -491,7 +491,7 @@ def bounds_contain
   else ok false
 
 /-- [join_shared_borrows::bounds_contain_tests]:
-    Source: 'tests/src/join_shared_borrows.rs', lines 158:0-164:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 162:0-168:1
     Visibility: public -/
 def bounds_contain_tests : Result Unit := do
   let b ← bounds_contain (Bnd.Included 0#i32) (Bnd.Excluded 2#i32) 0#i32
@@ -509,7 +509,7 @@ def bounds_contain_tests : Result Unit := do
 #guard (bounds_contain_tests).reducesTo ()
 
 /-- Trait declaration: [join_shared_borrows::Bounds]
-    Source: 'tests/src/join_shared_borrows.rs', lines 167:0-206:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 171:0-210:1
     Visibility: public -/
 structure Bounds (Self : Type _) (T : Type _) where
   start_bound : Self → Result (Bnd T)
@@ -521,7 +521,7 @@ structure Bounds (Self : Type _) (T : Type _) where
     Result Bool
 
 /-- [join_shared_borrows::Bounds::contains]:
-    Source: 'tests/src/join_shared_borrows.rs', lines 177:4-191:5
+    Source: 'tests/src/join_shared_borrows.rs', lines 181:4-195:5
     Visibility: public -/
 @[trait_default]
 def Bounds.contains.default
@@ -550,7 +550,7 @@ def Bounds.contains.default
   else ok false
 
 /-- [join_shared_borrows::Bounds::is_empty]:
-    Source: 'tests/src/join_shared_borrows.rs', lines 194:4-205:5
+    Source: 'tests/src/join_shared_borrows.rs', lines 198:4-209:5
     Visibility: public -/
 @[trait_default]
 def Bounds.is_empty.default
@@ -580,28 +580,28 @@ def Bounds.is_empty.default
   ok (¬ b2)
 
 /-- [join_shared_borrows::Range]
-    Source: 'tests/src/join_shared_borrows.rs', lines 209:0-212:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 213:0-216:1
     Visibility: public -/
 structure Range where
   start : Bnd Std.I32
   «end» : Bnd Std.I32
 
 /-- [join_shared_borrows::{impl join_shared_borrows::Bounds<i32> for join_shared_borrows::Range}::end_bound]:
-    Source: 'tests/src/join_shared_borrows.rs', lines 218:4-220:5
+    Source: 'tests/src/join_shared_borrows.rs', lines 222:4-224:5
     Visibility: public -/
 def Range.Insts.Join_shared_borrowsBoundsI32.end_bound
   (self : Range) : Result (Bnd Std.I32) := do
   bnd_as_ref self.end
 
 /-- [join_shared_borrows::{impl join_shared_borrows::Bounds<i32> for join_shared_borrows::Range}::start_bound]:
-    Source: 'tests/src/join_shared_borrows.rs', lines 215:4-217:5
+    Source: 'tests/src/join_shared_borrows.rs', lines 219:4-221:5
     Visibility: public -/
 def Range.Insts.Join_shared_borrowsBoundsI32.start_bound
   (self : Range) : Result (Bnd Std.I32) := do
   bnd_as_ref self.start
 
 /-- Trait implementation: [join_shared_borrows::{impl join_shared_borrows::Bounds<i32> for join_shared_borrows::Range}]
-    Source: 'tests/src/join_shared_borrows.rs', lines 214:0-221:1 -/
+    Source: 'tests/src/join_shared_borrows.rs', lines 218:0-225:1 -/
 @[reducible]
 impl_def Range.Insts.Join_shared_borrowsBoundsI32 : Bounds Range Std.I32 := {
   start_bound := Range.Insts.Join_shared_borrowsBoundsI32.start_bound
@@ -616,21 +616,21 @@ impl_def Range.Insts.Join_shared_borrowsBoundsI32 : Bounds Range Std.I32 := {
 }
 
 /-- [join_shared_borrows::range_contains]:
-    Source: 'tests/src/join_shared_borrows.rs', lines 223:0-225:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 227:0-229:1
     Visibility: public -/
 def range_contains (r : Range) (item : Std.I32) : Result Bool := do
   Bounds.contains.default Range.Insts.Join_shared_borrowsBoundsI32
     core.cmp.PartialOrdI32 core.cmp.PartialOrdI32 r item
 
 /-- [join_shared_borrows::range_is_empty]:
-    Source: 'tests/src/join_shared_borrows.rs', lines 227:0-229:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 231:0-233:1
     Visibility: public -/
 def range_is_empty (r : Range) : Result Bool := do
   Bounds.is_empty.default Range.Insts.Join_shared_borrowsBoundsI32
     core.cmp.PartialOrdI32 r
 
 /-- [join_shared_borrows::range_tests]:
-    Source: 'tests/src/join_shared_borrows.rs', lines 232:0-255:1
+    Source: 'tests/src/join_shared_borrows.rs', lines 236:0-259:1
     Visibility: public -/
 def range_tests : Result Unit := do
   let b ←

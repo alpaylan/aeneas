@@ -17,7 +17,11 @@
 /// The decimal digit `c`.
 fn to_digit(c: u8) -> Option<i8> {
     let d = c.wrapping_sub(b'0');
-    if d < 10 { Some(d as i8) } else { None }
+    if d < 10 {
+        Some(d as i8)
+    } else {
+        None
+    }
 }
 
 /// A decimal number, with the patterns and the loops of `core::num::from_ascii_bytes_radix_impl`.

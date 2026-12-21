@@ -29,10 +29,18 @@ let mk_opt_mplace (span : Meta.span) (p : place option)
     (ctx : Contexts.eval_ctx) : mplace option =
   Option.map (fun p -> mk_mplace span p ctx) p
 
+(** The place a value is read from, if it is a place of the pure translation:
+    the metadata of a pointer ([p.metadata]) is not one. *)
+let mk_read_mplace (span : Meta.span) (p : place) (ctx : Contexts.eval_ctx) :
+    mplace option =
+  match p.kind with
+  | PlaceProjection (_, PtrMetadata) -> None
+  | _ -> Some (mk_mplace span p ctx)
+
 let mk_opt_place_from_op (span : Meta.span) (op : operand)
     (ctx : Contexts.eval_ctx) : mplace option =
   match op with
-  | Copy (p, _) | Read p | Move p -> Some (mk_mplace span p ctx)
+  | Copy (p, _) | Read p | Move p -> mk_read_mplace span p ctx
   | Constant _ -> None
 
 let mk_emeta (m : emeta) (e : expr) : expr = Meta (m, e)

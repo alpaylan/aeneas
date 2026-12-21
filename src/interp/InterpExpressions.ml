@@ -122,6 +122,57 @@ let literal_to_tvalue (span : Meta.span) (ty : scalar_type) (cv : literal)
   (* Remaining cases (invalid) *)
   | _, _ -> [%craise] span "Improperly typed constant value"
 
+(** The pointer whose metadata an operand reads: [Some p] for [copy p.metadata],
+    [read p.metadata] and [move p.metadata]. *)
+let operand_ptr_metadata (op : operand) : place option =
+  match op with
+  | Copy ({ kind = PlaceProjection (ptr, PtrMetadata); _ }, _)
+  | Read { kind = PlaceProjection (ptr, PtrMetadata); _ }
+  | Move { kind = PlaceProjection (ptr, PtrMetadata); _ } -> Some ptr
+  | _ -> None
+
+(** The place a pointer points to, for the pointers whose metadata we can
+    evaluate: the shared and mutable borrows of slices, whose metadata is the
+    length of the slice.
+
+    We evaluate [p.metadata] by reading [*p]: this is what [<[T]>::len(&*p)]
+    does, the call that rustc lowers to [PtrMetadata] (and how it computes the
+    length of a slice for slice patterns and bounds checks). *)
+let ptr_metadata_pointee (span : Meta.span) (ctx : eval_ctx) (ptr : place) :
+    place =
+  match ptr.ty with
+  | TRef (_, (TSlice _ as slice_ty), _) ->
+      { kind = PlaceProjection (ptr, Deref); ty = slice_ty }
+  | _ ->
+      [%craise] span
+        ("Unsupported: reading the metadata of a pointer of type "
+       ^ ty_to_string ctx ptr.ty
+       ^ " (only the metadata of the borrows of slices is supported)")
+
+(** Evaluate [ptr.metadata], where [ptr] borrows a slice, without reorganizing
+    the context before: this is the length of the slice.
+
+    Aeneas has no concrete slice values: the slice is a symbolic value, and we
+    introduce a fresh symbolic value for its length, equal to [Slice.len] of the
+    slice in the translation. *)
+let eval_ptr_metadata_no_reorganize (span : Meta.span) (ptr : place)
+    (ctx : eval_ctx) :
+    tvalue * eval_ctx * (SymbolicAst.expr -> SymbolicAst.expr) =
+  let pointee = ptr_metadata_pointee span ctx ptr in
+  let _, slice, _ = read_place_check span Read pointee ctx in
+  let slice = value_strip_shared_loans slice in
+  match slice.value with
+  | VSymbolic slice_sv ->
+      let len = mk_fresh_symbolic_value span ctx mk_usize_ty in
+      let cf (e : SymbolicAst.expr) : SymbolicAst.expr =
+        SymbolicAst.IntroSymbolic (ctx, None, len, VaSliceLen slice_sv, e)
+      in
+      (mk_tvalue_from_symbolic_value len, ctx, cf)
+  | _ ->
+      [%craise] span
+        ("Unexpected slice value: " ^ tvalue_to_string ctx slice
+       ^ " (expected a symbolic value)")
+
 (** Copy a value, and return the: the original value (we may have need to update
     it - see the remark about the symbolic values with borrows) and the
     resulting value.
@@ -374,6 +425,12 @@ let prepare_eval_operand_reorganize (config : config) (span : Meta.span)
   | Constant _ ->
       (* No need to reorganize the context *)
       (ctx, fun e -> e)
+  | (Copy _ | Read _ | Move _) when Option.is_some (operand_ptr_metadata op) ->
+      (* Reading the metadata of a pointer: we read the place it points to *)
+      let ptr = Option.get (operand_ptr_metadata op) in
+      let pointee = ptr_metadata_pointee span ctx ptr in
+      let greedy_expand = false in
+      access_rplace_reorganize config span greedy_expand Read pointee ctx
   | Copy (p, _) | Read p ->
       (* Access the value *)
       let access = Read in
@@ -563,6 +620,9 @@ let eval_operand_no_reorganize (config : config) (span : Meta.span)
           [%craise] span
             ("Found unexpected constant: " ^ constant_expr_to_string ctx cv)
     end
+  | (Copy _ | Read _ | Move _) when Option.is_some (operand_ptr_metadata op) ->
+      let ptr = Option.get (operand_ptr_metadata op) in
+      eval_ptr_metadata_no_reorganize span ptr ctx
   | Copy (p, _) | Read p ->
       (* Access the value *)
       let access = Read in

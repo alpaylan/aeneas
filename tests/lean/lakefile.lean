@@ -76,6 +76,8 @@ package «tests» {}
 @[default_target] lean_lib FloatShadow
 @[default_target] lean_lib FloatWitness
 @[default_target] lean_lib FnItemArg
+@[default_target] lean_lib FnItemImplNames
+@[default_target] lean_lib FnItemValue
 @[default_target] lean_lib FnPtrGeneric
 @[default_target] lean_lib FromTo
 @[default_target] lean_lib FusedDiscriminantSwitches
@@ -176,6 +178,7 @@ package «tests» {}
 @[default_target] lean_lib ScalarSaturatingMul
 @[default_target] lean_lib ScalarUnsignedAbs
 @[default_target] lean_lib SignedRem
+@[default_target] lean_lib SlicePtrMetadata
 @[default_target] lean_lib Slices
 @[default_target] lean_lib StandardAxioms
 @[default_target] lean_lib Static

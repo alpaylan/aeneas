@@ -140,12 +140,18 @@ and translate_trait_ref_kind (span : Meta.span option)
   | UnknownTrait s -> [%craise_opt_span] span ("Unknown trait found: " ^ s)
 
 (** Translate a signature type - TODO: factor out the different translation
-    functions *)
-let rec translate_sty (span : Meta.span option) (ty : T.ty) : ty =
-  let translate = translate_sty in
+    functions
+
+    [fn_def] translates the types of the function items: it needs the
+    declarations, which only the callers translating the type declarations
+    provide (see {!translate_type_decl}). Without it, function items are
+    rejected. *)
+let rec translate_sty ?(fn_def : (T.ty -> ty) option) (span : Meta.span option)
+    (ty : T.ty) : ty =
+  let translate = translate_sty ?fn_def in
   match ty with
   | T.TAdt { id; generics; builtin } -> (
-      let generics = translate_sgeneric_args span generics in
+      let generics = translate_sgeneric_args ?fn_def span generics in
       match builtin with
       | None -> TAdt (TAdtId id, generics)
       | Some aty -> (
@@ -188,11 +194,12 @@ let rec translate_sty (span : Meta.span option) (ty : T.ty) : ty =
       let generics = { types = [ ty ]; const_generics = []; trait_refs = [] } in
       TAdt (TBuiltin (TRawPtr mut), generics)
   | TTraitType (trait_ref, type_name, generics) ->
-      let trait_ref = translate_strait_ref span trait_ref in
+      let trait_ref = translate_strait_ref ?fn_def span trait_ref in
       [%cassert_opt_span] span
         (generics = TypesUtils.empty_generic_args)
         "Unimplemented";
       TTraitType (trait_ref, type_name)
+  | TFnDef _ when Option.is_some fn_def -> (Option.get fn_def) ty
   | TFnDef _ | TFnPtr _ ->
       [%craise_opt_span] span "Arrow types are not supported yet"
   | TDynTrait _ ->
@@ -201,13 +208,13 @@ let rec translate_sty (span : Meta.span option) (ty : T.ty) : ty =
       [%craise_opt_span] span "Found type error in the output of charon"
   | _ -> [%craise_opt_span] span ("unsupported type: " ^ T.show_ty ty)
 
-and translate_sgeneric_args (span : Meta.span option)
-    (generics : T.generic_args) : generic_args =
-  translate_generic_args span (translate_sty span) generics
+and translate_sgeneric_args ?(fn_def : (T.ty -> ty) option)
+    (span : Meta.span option) (generics : T.generic_args) : generic_args =
+  translate_generic_args span (translate_sty ?fn_def span) generics
 
-and translate_strait_ref (span : Meta.span option) (tr : T.trait_ref) :
-    trait_ref =
-  translate_trait_ref span (translate_sty span) tr
+and translate_strait_ref ?(fn_def : (T.ty -> ty) option)
+    (span : Meta.span option) (tr : T.trait_ref) : trait_ref =
+  translate_trait_ref span (translate_sty ?fn_def span) tr
 
 let translate_strait_decl_ref (span : Meta.span option) (tr : T.trait_decl_ref)
     : trait_decl_ref =
@@ -254,18 +261,21 @@ let translate_generic_params (span : Meta.span option)
   in
   ({ types; const_generics; trait_clauses }, { trait_type_constraints })
 
-let translate_field (span : Meta.span) (f : T.field) : field =
+let translate_field ?(fn_def : (T.ty -> ty) option) (span : Meta.span)
+    (f : T.field) : field =
   let field_name = if f.is_positional then None else Some f.field_name in
-  let field_ty = translate_sty (Some span) f.field_ty in
+  let field_ty = translate_sty ?fn_def (Some span) f.field_ty in
   let field_attr_info = f.attr_info in
   { field_name; field_ty; field_attr_info }
 
-let translate_fields (span : Meta.span) (fl : T.field list) : field list =
-  List.map (translate_field span) fl
+let translate_fields ?(fn_def : (T.ty -> ty) option) (span : Meta.span)
+    (fl : T.field list) : field list =
+  List.map (translate_field ?fn_def span) fl
 
-let translate_variant (span : Meta.span) (v : T.variant) : variant =
+let translate_variant ?(fn_def : (T.ty -> ty) option) (span : Meta.span)
+    (v : T.variant) : variant =
   let variant_name = v.variant_name in
-  let fields = translate_fields span v.fields in
+  let fields = translate_fields ?fn_def span v.fields in
   let variant_attr_info = v.attr_info in
   let discriminant, ty =
     match v.discriminant with
@@ -274,62 +284,18 @@ let translate_variant (span : Meta.span) (v : T.variant) : variant =
   in
   { variant_name; fields; variant_attr_info; discriminant; ty }
 
-let translate_variants (span : Meta.span) (vl : T.variant list) : variant list =
-  List.map (translate_variant span) vl
+let translate_variants ?(fn_def : (T.ty -> ty) option) (span : Meta.span)
+    (vl : T.variant list) : variant list =
+  List.map (translate_variant ?fn_def span) vl
 
 (** Translate a type def kind from LLBC *)
-let translate_type_decl_kind (span : Meta.span) (kind : T.type_decl_kind) :
-    type_decl_kind =
+let translate_type_decl_kind ?(fn_def : (T.ty -> ty) option) (span : Meta.span)
+    (kind : T.type_decl_kind) : type_decl_kind =
   match kind with
-  | T.Struct fields -> Struct (translate_fields span fields)
-  | T.Enum variants -> Enum (translate_variants span variants)
+  | T.Struct fields -> Struct (translate_fields ?fn_def span fields)
+  | T.Enum variants -> Enum (translate_variants ?fn_def span variants)
   | Alias _ -> [%craise] span "type aliases should have been removed earlier"
   | T.Union _ | T.Opaque | T.TDeclError _ -> Opaque
-
-(** Translate a type definition from LLBC
-
-    Remark: this is not symbolic to pure but LLBC to pure. Still, I don't see
-    the point of moving this definition for now. *)
-let translate_type_decl (ctx : Contexts.decls_ctx) (def : T.type_decl) :
-    type_decl =
-  [%ltrace
-    let ctx = Print.Contexts.decls_ctx_to_fmt_env ctx in
-    "\n" ^ Print.type_decl_to_string ctx def];
-  let env = Print.Contexts.decls_ctx_to_fmt_env ctx in
-  let def_id = def.T.def_id in
-  let name = Print.name_to_string env def.item_meta.name in
-  let span = def.item_meta.span in
-  (* Can't translate types with nested borrows for now *)
-  [%cassert] span
-    (not
-       (TypesUtils.type_decl_has_nested_mut_borrows (Some span)
-          ctx.type_ctx.type_infos def))
-    "ADTs containing nested mutable borrows are not supported yet";
-  let generics, preds = translate_generic_params (Some span) def.generics in
-  [%ldebug
-    let ctx = PrintPure.decls_ctx_to_fmt_env ctx in
-    "translated generic_params:\n"
-    ^ PrintPure.generic_params_to_string ctx generics];
-  let explicit_info = compute_explicit_info generics [] in
-  [%ldebug "explicit info:\n" ^ show_explicit_info explicit_info];
-  let kind = translate_type_decl_kind span def.T.kind in
-  let item_meta = def.item_meta in
-  (* Lookup the builtin information, if there is *)
-  let builtin_info =
-    match_name_find_opt ctx def.item_meta.name
-      (ExtractBuiltin.builtin_types_map ())
-  in
-  {
-    def_id;
-    name;
-    item_meta;
-    builtin_info;
-    generics;
-    explicit_info;
-    llbc_generics = def.generics;
-    kind;
-    preds;
-  }
 
 let translate_type_id (span : Meta.span option) (tref : T.type_decl_ref) :
     type_id =
@@ -340,6 +306,27 @@ let translate_type_id (span : Meta.span option) (tref : T.type_decl_ref) :
   | Some T.TBox ->
       (* Boxes have to be eliminated: this type id shouldn't be translated *)
       [%craise_opt_span] span "Unexpected box type"
+
+(** Is a type the type of a function item whose signature has no regions?
+
+    This is the case of a plain function (not a trait method) without region
+    parameters, whose inputs and output contain no regions, used without regions
+    in its generic arguments. Such a value contains no borrows: it contributes
+    nothing to the backward functions, and we translate it like a borrow-free
+    value (the forward translation is [A -> Result B]). *)
+let is_region_free_fn_def (decls_ctx : C.decls_ctx) (ty : T.ty) : bool =
+  match ty with
+  | TFnDef { binder_regions = []; binder_value = { kind = T.Fun fid; _ }; _ }
+    -> (
+      TypesUtils.ty_no_regions ty
+      &&
+      match FunDeclId.Map.find_opt fid decls_ctx.fun_ctx.fun_decls with
+      | None -> false
+      | Some fdecl ->
+          fdecl.generics.regions = []
+          && List.for_all TypesUtils.ty_no_regions fdecl.signature.inputs
+          && TypesUtils.ty_no_regions fdecl.signature.output)
+  | _ -> false
 
 (** Translate a type, seen as an input/output of a forward function (preserve
     all borrows, etc.).
@@ -543,6 +530,8 @@ and compute_back_ty_num_levels (span : Meta.span option)
           (generics = TypesUtils.empty_generic_args)
           "Unimplemented";
         save_count outer_regions
+    | TFnDef _ when is_region_free_fn_def decls_ctx ty ->
+        save_count outer_regions
     | TFnDef _ | TFnPtr _ ->
         [%craise_opt_span] span "Arrow types are not supported yet"
     | TDynTrait _ ->
@@ -678,6 +667,7 @@ and translate_back_ty_aux (span : Meta.span option) (decls_ctx : C.decls_ctx)
           (generics = TypesUtils.empty_generic_args)
           "Unimplemented";
         stop outer_regions ty
+    | TFnDef _ when is_region_free_fn_def decls_ctx ty -> stop outer_regions ty
     | TFnDef _ | TFnPtr _ ->
         [%craise_opt_span] span "Arrow types are not supported yet"
     | TDynTrait _ ->
@@ -1261,6 +1251,60 @@ and get_fun_effect_info (ctx : bs_ctx) (fun_id : fn_ptr_kind)
         | Some gid -> (RegionGroupId.Map.find gid sg.fun_ty.back_sg).effect_info
       in
       { info with is_rec = info.is_rec && gid = None }
+
+(** Translate the type of a function item appearing in a signature type (see
+    {!translate_sty}): we support the function items whose signature has no
+    regions, which we translate like in the forward functions. *)
+let translate_sfn_def_ty (span : Meta.span option) (decls_ctx : C.decls_ctx)
+    (ty : T.ty) : ty =
+  if is_region_free_fn_def decls_ctx ty then translate_fwd_ty span decls_ctx ty
+  else [%craise_opt_span] span "Arrow types are not supported yet"
+
+(** Translate a type definition from LLBC
+
+    Remark: this is not symbolic to pure but LLBC to pure. Still, I don't see
+    the point of moving this definition for now. *)
+let translate_type_decl (ctx : Contexts.decls_ctx) (def : T.type_decl) :
+    type_decl =
+  [%ltrace
+    let ctx = Print.Contexts.decls_ctx_to_fmt_env ctx in
+    "\n" ^ Print.type_decl_to_string ctx def];
+  let env = Print.Contexts.decls_ctx_to_fmt_env ctx in
+  let def_id = def.T.def_id in
+  let name = Print.name_to_string env def.item_meta.name in
+  let span = def.item_meta.span in
+  (* Can't translate types with nested borrows for now *)
+  [%cassert] span
+    (not
+       (TypesUtils.type_decl_has_nested_mut_borrows (Some span)
+          ctx.type_ctx.type_infos def))
+    "ADTs containing nested mutable borrows are not supported yet";
+  let generics, preds = translate_generic_params (Some span) def.generics in
+  [%ldebug
+    let ctx = PrintPure.decls_ctx_to_fmt_env ctx in
+    "translated generic_params:\n"
+    ^ PrintPure.generic_params_to_string ctx generics];
+  let explicit_info = compute_explicit_info generics [] in
+  [%ldebug "explicit info:\n" ^ show_explicit_info explicit_info];
+  let fn_def = translate_sfn_def_ty (Some span) ctx in
+  let kind = translate_type_decl_kind ~fn_def span def.T.kind in
+  let item_meta = def.item_meta in
+  (* Lookup the builtin information, if there is *)
+  let builtin_info =
+    match_name_find_opt ctx def.item_meta.name
+      (ExtractBuiltin.builtin_types_map ())
+  in
+  {
+    def_id;
+    name;
+    item_meta;
+    builtin_info;
+    generics;
+    explicit_info;
+    llbc_generics = def.generics;
+    kind;
+    preds;
+  }
 
 (** Simply calls [translate_fwd_ty] *)
 let ctx_translate_fwd_ty (ctx : bs_ctx) (ty : T.ty) : ty =

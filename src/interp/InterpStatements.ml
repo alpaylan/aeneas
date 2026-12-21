@@ -776,7 +776,7 @@ and eval_statement_raw (config : config) (st : statement) : stl_cm_fun =
                     let p = S.mk_mplace st.span p ctx in
                     let rp = rvalue_get_place rvalue in
                     let rp =
-                      Option.map (fun rp -> S.mk_mplace st.span rp ctx) rp
+                      Option.bind rp (fun rp -> S.mk_read_mplace st.span rp ctx)
                     in
                     S.synthesize_assignment ctx p rv rp
               in

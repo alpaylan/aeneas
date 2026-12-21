@@ -1393,6 +1393,132 @@ let remove_shallow_borrows_storage_live_dead (crate : crate) (f : fun_decl) :
     ^ Print.fun_decl_to_string env "" " " f];
   f
 
+(** Read the metadata of a raw pointer from the operand it was built with.
+
+    For a slice pattern on a mutable borrow [s : &mut [T]], rustc reads the
+    length of the slice through a raw pointer (which Aeneas doesn't support):
+    {[
+      _3 = &raw const ( *s) with_metadata(read s.metadata)
+      _4 = copy _3.metadata
+    ]}
+    The metadata of a pointer is the one it was built with. When its read
+    immediately follows the creation of the raw pointer, and the raw pointer is
+    used nowhere else, we read the metadata from the operand and remove the raw
+    pointer:
+    {[
+      _4 = read s.metadata
+    ]}
+    The metadata of a borrowed slice is then evaluated by the interpreter (it is
+    the length of the slice). *)
+let forward_raw_ptr_metadata (crate : crate) (f : fun_decl) : fun_decl =
+  match f.body with
+  | StructuredBody body ->
+      let f0 = f in
+      (* The number of uses of each local, outside of the storage statements *)
+      let uses = ref LocalId.Map.empty in
+      let count_visitor =
+        object
+          inherit [_] iter_statement as super
+
+          method! visit_statement env st =
+            match st.kind with
+            | StorageLive _ | StorageDead _ -> ()
+            | _ -> super#visit_statement env st
+
+          method! visit_local_id _ l =
+            uses :=
+              LocalId.Map.update l
+                (fun n -> Some (1 + Option.value n ~default:0))
+                !uses
+        end
+      in
+      count_visitor#visit_block () body.body;
+      (* The raw pointer is used twice: by its assignment and by the read of
+         its metadata *)
+      let used_only_twice (l : local_id) : bool =
+        LocalId.Map.find_opt l !uses = Some 2
+      in
+      (* Replace the read of [l.metadata] in an assignment with [metadata] *)
+      let forward (l : local_id) (metadata : operand) (st : statement) :
+          statement option =
+        let found = ref false in
+        let visitor =
+          object
+            inherit [_] map_statement as super
+
+            method! visit_operand env op =
+              match op with
+              | Copy
+                  ( {
+                      kind =
+                        PlaceProjection
+                          ({ kind = PlaceLocal l'; _ }, PtrMetadata);
+                      _;
+                    },
+                    _ )
+              | Read
+                  {
+                    kind =
+                      PlaceProjection ({ kind = PlaceLocal l'; _ }, PtrMetadata);
+                    _;
+                  }
+              | Move
+                  {
+                    kind =
+                      PlaceProjection ({ kind = PlaceLocal l'; _ }, PtrMetadata);
+                    _;
+                  }
+                when l' = l ->
+                  found := true;
+                  metadata
+              | _ -> super#visit_operand env op
+          end
+        in
+        match st.kind with
+        | Assign (p, rv) ->
+            let rv = visitor#visit_rvalue () rv in
+            if !found then Some { st with kind = Assign (p, rv) } else None
+        | _ -> None
+      in
+      let rec update (stl : statement list) : statement list =
+        match stl with
+        | ({
+             kind = Assign ({ kind = PlaceLocal l; _ }, RawPtr (_, _, metadata));
+             _;
+           } as st0)
+          :: st1 :: stl
+          when used_only_twice l -> (
+            match forward l metadata st1 with
+            | Some st1 -> st1 :: update stl
+            | None -> st0 :: update (st1 :: stl))
+        | st :: stl -> st :: update stl
+        | [] -> []
+      in
+      let visitor =
+        object
+          inherit [_] map_statement_base as super
+
+          method! visit_block env b =
+            let b = super#visit_block env b in
+            { b with statements = update b.statements }
+        end
+      in
+      let f =
+        {
+          f with
+          body =
+            StructuredBody { body with body = visitor#visit_block () body.body };
+        }
+      in
+      [%ldebug
+        let env = Print.crate_to_fmt_env crate in
+        "Before/after [forward_raw_ptr_metadata]:\n"
+        ^ Print.fun_decl_to_string env "" " " f0
+        ^ "\n\n"
+        ^ Print.fun_decl_to_string env "" " " f];
+      f
+  | _ -> f
+
 (** Strip unnecessary [PeTarget] suffixes from function and type names.
 
     Multi-target extraction appends [PeTarget] to per-target item names to
@@ -3574,6 +3700,7 @@ let apply_passes (crate : crate) : crate =
       ("remove_useless_joins", remove_useless_joins);
       ( "remove_shallow_borrows_storage_live_dead",
         remove_shallow_borrows_storage_live_dead );
+      ("forward_raw_ptr_metadata", forward_raw_ptr_metadata);
       ("decompose_global_accesses", decompose_global_accesses);
       ("refresh_statement_ids", refresh_statement_ids);
     ]

@@ -230,12 +230,22 @@ type builtin_fun_info = {
 }
 [@@deriving show]
 
+type builtin_trait_const_info = {
+  extract_name : string;
+  can_fail : bool;
+      (** Does the constant live in the [Result] monad? Evaluating the constant
+          of a trait can fail in general, but the model of a trait can guarantee
+          that it doesn't. *)
+}
+[@@deriving show]
+
 type builtin_trait_decl_info = {
   rust_name : NameMatcher.pattern;
   extract_name : string;
   constructor : string;
   parent_clauses : string list;
-  consts : (string * string) list;
+  consts : (string * builtin_trait_const_info) list;
+      (** The constants, with their Rust names *)
   types : (string * string) list;
       (** Every type has:
           - a Rust name

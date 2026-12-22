@@ -146,10 +146,20 @@ let analyze_module (m : crate) (funs_map : fun_decl FunDeclId.Map.t) :
 
           method! visit_rvalue env rv =
             match rv with
-            | Use (Constant { kind = CTraitConst _; _ }, _) ->
+            | Use (Constant { kind = CTraitConst (trait_ref, const_id); _ }, _)
+              ->
                 (* We consider that trait constants can fail, similarly to
-                   trait methods. *)
-                self#may_fail true
+                   trait methods, unless the model of the trait says otherwise. *)
+                let decl =
+                  TraitDeclId.Map.find_opt trait_ref.trait_decl_ref.id
+                    m.trait_decls
+                in
+                self#may_fail
+                  (Option.fold ~none:true
+                     ~some:(fun decl ->
+                       ExtractBuiltin.trait_const_can_fail name_matcher_ctx decl
+                         const_id)
+                     decl)
             | Use _
             | RvRef ({ kind = PlaceLocal _ | PlaceProjection _; _ }, _, _)
             | Discriminant _ | Aggregate _ | NullaryOp _ | RawPtr _ | Repeat _

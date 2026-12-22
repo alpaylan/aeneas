@@ -151,8 +151,12 @@ let mk_type ?(keep_params : bool list option = None)
   in
   { rust_name = pattern; extract_name; keep_params; mut_regions; body_info }
 
+let mk_trait_const ?(can_fail = true) (rust_name : string)
+    (extract_name : string) : string * Pure.builtin_trait_const_info =
+  (rust_name, { extract_name; can_fail })
+
 let mk_trait_decl ?(parent_clauses : string list = [])
-    ?(consts : (string * string) list = [])
+    ?(consts : (string * Pure.builtin_trait_const_info) list = [])
     ?(types : (string * string) list = [])
     ?(methods : (string * string) list = [])
     ?(default_methods : string list = []) (rust_name : string)

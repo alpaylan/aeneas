@@ -1694,13 +1694,25 @@ and translate_intro_symbolic (ectx : C.eval_ctx) (p : S.mplace option)
         ({ e = StructUpdate su; ty = var.ty }, false)
     | VaCgValue cg_id -> ({ e = CVar cg_id; ty = var.ty }, false)
     | VaTraitConstValue (trait_ref, const_id) ->
+        let crate = ctx.decls_ctx.crate in
+        let trait_decl =
+          [%unwrap_with_span] ctx.span
+            (TraitDeclId.Map.find_opt trait_ref.trait_decl_ref.id
+               crate.trait_decls)
+            "Could not find the declaration of the trait"
+        in
+        let can_fail =
+          ExtractBuiltin.trait_const_can_fail
+            (Charon.NameMatcher.ctx_from_crate crate)
+            trait_decl const_id
+        in
         let trait_ref =
           translate_fwd_trait_ref (Some ctx.span) ctx.decls_ctx trait_ref
         in
         let qualif_id = TraitConst (trait_ref, const_id) in
         let qualif = { id = qualif_id; generics = empty_generic_args } in
-        let ty = mk_result_ty var.ty in
-        ({ e = Qualif qualif; ty }, true)
+        let ty = if can_fail then mk_result_ty var.ty else var.ty in
+        ({ e = Qualif qualif; ty }, can_fail)
     | VaDiscriminant adt_sv ->
         (* Discriminant read *)
         let adt_ty = ctx_translate_fwd_ty ctx adt_sv.sv_ty in

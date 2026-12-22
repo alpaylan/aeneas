@@ -121,11 +121,14 @@ instance : ToMessageData FunInfo where
 structure TraitConst where
   rust : String
   extract : String
+  /-- Does the field live in the `Result` monad? This is computed from its type: evaluating the
+  constant of a trait can fail in general, but the model of a trait can guarantee that it doesn't. -/
+  canFail : Bool := true
 deriving Repr, Inhabited
 
 instance : ToMessageData TraitConst where
   toMessageData x :=
-    m!"\{ rust : {x.rust}, extract : {x.extract} }"
+    m!"\{ rust : {x.rust}, extract : {x.extract}, canFail : {x.canFail} }"
 
 structure TraitType where
   rust : String
@@ -531,6 +534,11 @@ def elabTraitDeclNameInfo (stx : Syntax) : AttrM (String × TraitDecl) :=
       pure (pat, info)
     | _ => Lean.Elab.throwUnsupportedSyntax
 
+/-- Does the field of a structure live in the `Result` monad? -/
+def fieldIsMonadic (structName field : Name) : AttrM Bool := do
+  let proj ← getConstInfo (structName ++ field)
+  pure (proj.type.getForallBody.isAppOf `Aeneas.Std.Result)
+
 /-- This helper completes the information available in the information provided by the user by
     looking at the definition itself. -/
 def processTraitDecl (declName : Name) (_pat : String) (info : TraitDecl) : AttrM TraitDecl := do
@@ -548,7 +556,7 @@ def processTraitDecl (declName : Name) (_pat : String) (info : TraitDecl) : Attr
   /- First, merge the fields `consts`/`constsInfo`, `types`/`typesInfo` and `methods`/`methodsInfo` while
      performing sanity checks -/
   let info : TraitDecl :=
-    let constsInfo := info.consts.map (fun x => ⟨ x, x ⟩) ++ info.constsInfo
+    let constsInfo := info.consts.map (fun x => { rust := x, extract := x }) ++ info.constsInfo
     let typesInfo := info.types.map (fun x => ⟨ x, x ⟩) ++ info.typesInfo
     let methodsInfo := info.methods.map (fun x => ⟨ x, x ⟩) ++ info.methodsInfo
     { info with consts := [], types := [], methods := [],
@@ -578,7 +586,7 @@ def processTraitDecl (declName : Name) (_pat : String) (info : TraitDecl) : Attr
       if let some info := userParentClauses.get? rustField then
         parentClauses := parentClauses.push info
       else if let some info := userConsts.get? rustField then
-        consts := consts.push info
+        consts := consts.push { info with canFail := ← fieldIsMonadic declName field }
       else if let some info := userTypes.get? rustField then
         types := types.push info
       else if let some info := userMethods.get? rustField then
@@ -802,6 +810,10 @@ def FunInfo.toExtract (info : FunInfo) : MessageData :=
   let hasDefault := if info.hasDefault then m!" ~lift:{info.hasDefault}" else m!""
   m!"{extract}{keepParams}{keepTraitClauses}{canFail}{lift}{hasDefault}"
 
+def TraitConst.toExtract (info : TraitConst) : String :=
+  let canFail := if ¬ info.canFail then s!" ~can_fail:{info.canFail}" else ""
+  s!"mk_trait_const{canFail} {addQuotes info.rust} {addQuotes info.extract}"
+
 def TraitDecl.toExtract (info : TraitDecl) : MessageData :=
   let extract := info.extract.getD "ERROR_MISSING_FIELD"
   let extract := m!"\"{extract}\""
@@ -816,7 +828,7 @@ def TraitDecl.toExtract (info : TraitDecl) : MessageData :=
   let consts :=
     match info.constsInfo with
     | [] => m!""
-    | _ => m!" ~consts:{listToString (info.constsInfo.map (fun (x : TraitConst) => (addQuotes x.rust, addQuotes x.extract)))}"
+    | _ => m!" ~consts:{listToString (info.constsInfo.map TraitConst.toExtract)}"
   let methods :=
     match info.methodsInfo with
     | [] => m!""

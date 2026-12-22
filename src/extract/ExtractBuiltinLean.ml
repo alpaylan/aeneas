@@ -2842,7 +2842,11 @@ let lean_builtin_trait_decls =
     (* file: "Aeneas/Std/Core/Iter.lean", line: 34 *)
     mk_trait_decl "core::iter::adapters::zip::TrustedRandomAccessNoCoerce"
       "core.iter.adapters.zip.TrustedRandomAccessNoCoerce"
-      ~consts:[ ("MAY_HAVE_SIDE_EFFECT", "MAY_HAVE_SIDE_EFFECT") ];
+      ~consts:
+        [
+          mk_trait_const ~can_fail:false "MAY_HAVE_SIDE_EFFECT"
+            "MAY_HAVE_SIDE_EFFECT";
+        ];
     (* file: "Aeneas/Std/Core/Iter.lean", line: 23 *)
     mk_trait_decl "core::iter::range::Step" "core.iter.range.Step"
       ~parent_clauses:[ "cloneInst"; "partialOrdInst" ]

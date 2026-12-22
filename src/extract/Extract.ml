@@ -2852,7 +2852,7 @@ let extract_trait_decl_register_constant_names (ctx : extraction_ctx)
         let const_map = StringMap.of_list info.consts in
         List.map
           (fun (const_id, item_name, _) ->
-            (const_id, StringMap.find item_name const_map))
+            (const_id, (StringMap.find item_name const_map).extract_name))
           consts
   in
   (* Register the names *)
@@ -3700,8 +3700,18 @@ let extract_trait_impl (ctx : extraction_ctx) (fmt : F.formatter)
             (GlobalDeclId.Map.find_opt gref.global_id ctx.trans_globals)
             "Internal error"
         in
+        let field_can_fail =
+          ExtractBuiltin.trait_const_can_fail
+            (Charon.NameMatcher.ctx_from_crate ctx.crate)
+            trait_decl const_id
+        in
+        [%cassert] span
+          (field_can_fail || not global_decl.can_fail)
+          ("The model of the trait requires that the constant '" ^ item_name
+         ^ "' has a value, but evaluating it may fail here");
+        let needs_ok = field_can_fail && not global_decl.can_fail in
         let needs_brackets =
-          (not global_decl.can_fail)
+          needs_ok
           &&
           match explicit with
           | Some explicit ->
@@ -3711,7 +3721,7 @@ let extract_trait_impl (ctx : extraction_ctx) (fmt : F.formatter)
         in
         let ty () =
           F.pp_print_space fmt ();
-          if not global_decl.can_fail then (
+          if needs_ok then (
             let ok =
               match backend () with
               | Lean -> "ok"

@@ -338,6 +338,22 @@ let mk_builtin_trait_decls_map () =
 
 let builtin_trait_decls_map = mk_memoized mk_builtin_trait_decls_map
 
+(** Can the evaluation of a trait constant fail (that is, does it live in the
+    [Result] monad)? Only a builtin trait can guarantee that it doesn't. *)
+let trait_const_can_fail (ctx : NameMatcher.ctx) (decl : Charon.GAst.trait_decl)
+    (const_id : Charon.Meta.assoc_const_id) : bool =
+  let find_info (decl : Charon.GAst.trait_decl) =
+    NameMatcherMap.find_opt ctx decl.item_meta.name (builtin_trait_decls_map ())
+  in
+  match
+    (Charon.Meta.AssocConstId.Map.find_opt const_id decl.consts, find_info decl)
+  with
+  | Some const, Some info -> (
+      match List.assoc_opt const.name info.consts with
+      | Some const_info -> const_info.can_fail
+      | None -> true)
+  | _ -> true
+
 let builtin_trait_impls_info () : (pattern * Pure.builtin_trait_impl_info) list
     =
   let fmt (rust_name : string) ?(extract_name : string option = None)

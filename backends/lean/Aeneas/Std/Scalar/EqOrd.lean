@@ -53,6 +53,19 @@ scalar @[expose] def core.cmp.impls.PartialOrd'S.gt (x y : «%S») : Bool := x.v
    Name pattern: core::cmp::impls::{core::cmp::PartialOrd<u8, u8>}::ge -/
 scalar @[expose] def core.cmp.impls.PartialOrd'S.ge (x y : «%S») : Bool := x.val ≥ y.val
 
+/- [core::cmp::impls::{core::cmp::PartialOrd<u8> for u8}::__chaining_less]:
+   Name pattern: core::cmp::impls::{core::cmp::PartialOrd<u8, u8>}::__chaining_less
+   (see `core.cmp.PartialOrd` for the Lean name) -/
+scalar @[expose] def core.cmp.impls.PartialOrd'S.chaining_less (x y : «%S») :
+  core.ops.control_flow.ControlFlow Bool Unit :=
+  if x.val = y.val then .Continue () else .Break (x.val < y.val)
+
+/- [core::cmp::impls::{core::cmp::PartialOrd<u8> for u8}::__chaining_greater]:
+   Name pattern: core::cmp::impls::{core::cmp::PartialOrd<u8, u8>}::__chaining_greater -/
+scalar @[expose] def core.cmp.impls.PartialOrd'S.chaining_greater (x y : «%S») :
+  core.ops.control_flow.ControlFlow Bool Unit :=
+  if x.val = y.val then .Continue () else .Break (x.val > y.val)
+
 /- Trait implementation: [core::cmp::impls::{core::cmp::PartialOrd<u8> for u8}]
    Name pattern: core::cmp::PartialOrd<u8, u8> -/
 scalar @[expose, reducible] def core.cmp.PartialOrd'S : core.cmp.PartialOrd «%S» «%S» := {
@@ -61,7 +74,9 @@ scalar @[expose, reducible] def core.cmp.PartialOrd'S : core.cmp.PartialOrd «%S
   lt := liftFun2 core.cmp.impls.PartialOrd'S.lt
   le := liftFun2 core.cmp.impls.PartialOrd'S.le
   gt := liftFun2 core.cmp.impls.PartialOrd'S.gt
-  ge := liftFun2 core.cmp.impls.PartialOrd'S.ge }
+  ge := liftFun2 core.cmp.impls.PartialOrd'S.ge
+  chaining_less := liftFun2 core.cmp.impls.PartialOrd'S.chaining_less
+  chaining_greater := liftFun2 core.cmp.impls.PartialOrd'S.chaining_greater }
 
 /- Name pattern: core::cmp::impls::{core::cmp::Ord<SCALAR>}::min -/
 scalar @[expose, step_pure_def] def core.cmp.impls.Ord'S.min (x y : «%S») : «%S» :=

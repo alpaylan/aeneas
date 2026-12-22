@@ -848,6 +848,17 @@ let mk_builtin_funs () : (pattern * Pure.builtin_fun_info) list =
             (false, "gt");
             (false, "ge");
           ]
+      (* The Rust names of these methods start with [__], which the Lean names
+         can't *)
+      @ mk_scalar_funs
+          (fun ty fun_name ->
+            "core::cmp::impls::{core::cmp::PartialOrd<" ^ ty ^ "," ^ ty
+            ^ ">}::__" ^ fun_name)
+          (fun ty fun_name ->
+            "core.cmp.impls.PartialOrd"
+            ^ StringUtils.capitalize_first_letter ty
+            ^ "." ^ fun_name)
+          [ (false, "chaining_less"); (false, "chaining_greater") ]
       (* Ord *)
       @ mk_scalar_fun
           (fun ty ->

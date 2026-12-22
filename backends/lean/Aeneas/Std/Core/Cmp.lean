@@ -1,6 +1,7 @@
 module
 public import Aeneas.Extract
 public import Aeneas.Std.Primitives
+public import Aeneas.Std.Core.Ops
 public import Aeneas.Std.WP
 public import Aeneas.Tactic.Step.Init
 public import Aeneas.Tactic.Elab.TraitDefault.Init
@@ -88,7 +89,24 @@ attribute
   let cmp ← partial_cmp x y
   ok (cmp = some .gt ∨ cmp = some .eq)
 
-@[rust_trait "core::cmp::PartialOrd" (parentClauses := ["partialEqInst"])]
+/-- `core::cmp::default_chaining_impl`, which the default implementations of the methods
+    `__chaining_less` and `__chaining_greater` call with `p := Ordering::is_lt` and
+    `p := Ordering::is_gt`: `Continue ()` if the values are equal, and otherwise `Break b`, where
+    `b` is `p` of their ordering, or `false` if they are not comparable. -/
+@[expose] def core.cmp.PartialOrd.chaining_body {Self Rhs : Type _}
+  (partial_cmp : Self → Rhs → Result (Option Ordering)) (p : Ordering → Bool)
+  (x : Self) (y : Rhs) : Result (core.ops.control_flow.ControlFlow Bool Unit) := do
+  match ← partial_cmp x y with
+  | none => ok (.Break false)
+  | some .eq => ok (.Continue ())
+  | some o => ok (.Break (p o))
+
+/- The Rust names of the methods `__chaining_less` and `__chaining_greater` start with `__`, which
+   the Lean names can't (the linter rejects them): `methodsInfo` maps them to the fields
+   `chaining_less` and `chaining_greater`. -/
+@[rust_trait "core::cmp::PartialOrd" (parentClauses := ["partialEqInst"])
+  (methodsInfo := [⟨"__chaining_less", "chaining_less"⟩,
+                   ⟨"__chaining_greater", "chaining_greater"⟩])]
 structure core.cmp.PartialOrd (Self : Type _) (Rhs : Type _) where
   partialEqInst : core.cmp.PartialEq Self Rhs
   partial_cmp : Self → Rhs → Result (Option Ordering)
@@ -96,6 +114,10 @@ structure core.cmp.PartialOrd (Self : Type _) (Rhs : Type _) where
   le : Self → Rhs → Result Bool := core.cmp.PartialOrd.le_body partial_cmp
   gt : Self → Rhs → Result Bool := core.cmp.PartialOrd.gt_body partial_cmp
   ge : Self → Rhs → Result Bool := core.cmp.PartialOrd.ge_body partial_cmp
+  chaining_less : Self → Rhs → Result (core.ops.control_flow.ControlFlow Bool Unit) :=
+    core.cmp.PartialOrd.chaining_body partial_cmp Ordering.isLT
+  chaining_greater : Self → Rhs → Result (core.ops.control_flow.ControlFlow Bool Unit) :=
+    core.cmp.PartialOrd.chaining_body partial_cmp Ordering.isGT
 
 /- Default method -/
 @[expose] def core.cmp.PartialOrd.lt.default {Self Rhs : Type _}
@@ -144,6 +166,30 @@ def core.cmp.PartialOrd.ge.trait_default {Self Rhs : Type _}
   (PartialOrdInst : core.cmp.PartialOrd Self Rhs)
   (x : Self) (y : Rhs) : Result Bool :=
   core.cmp.PartialOrd.ge.default PartialOrdInst.partial_cmp x y
+
+/- Default method -/
+@[expose] def core.cmp.PartialOrd.chaining_less.default {Self Rhs : Type _}
+  (partial_cmp : Self → Rhs → Result (Option Ordering))
+  (x : Self) (y : Rhs) : Result (core.ops.control_flow.ControlFlow Bool Unit) :=
+  core.cmp.PartialOrd.chaining_body partial_cmp Ordering.isLT x y
+
+@[expose, trait_default, rust_fun "core::cmp::PartialOrd::__chaining_less"]
+def core.cmp.PartialOrd.chaining_less.trait_default {Self Rhs : Type _}
+  (PartialOrdInst : core.cmp.PartialOrd Self Rhs)
+  (x : Self) (y : Rhs) : Result (core.ops.control_flow.ControlFlow Bool Unit) :=
+  core.cmp.PartialOrd.chaining_less.default PartialOrdInst.partial_cmp x y
+
+/- Default method -/
+@[expose] def core.cmp.PartialOrd.chaining_greater.default {Self Rhs : Type _}
+  (partial_cmp : Self → Rhs → Result (Option Ordering))
+  (x : Self) (y : Rhs) : Result (core.ops.control_flow.ControlFlow Bool Unit) :=
+  core.cmp.PartialOrd.chaining_body partial_cmp Ordering.isGT x y
+
+@[expose, trait_default, rust_fun "core::cmp::PartialOrd::__chaining_greater"]
+def core.cmp.PartialOrd.chaining_greater.trait_default {Self Rhs : Type _}
+  (PartialOrdInst : core.cmp.PartialOrd Self Rhs)
+  (x : Self) (y : Rhs) : Result (core.ops.control_flow.ControlFlow Bool Unit) :=
+  core.cmp.PartialOrd.chaining_greater.default PartialOrdInst.partial_cmp x y
 
 /- Auxiliary functions for the default implementations of `Ord` methods.
    They use `Std.bind` rather than `do`: Lean's `do` would force `Self : Type` (it binds `Bool`s
@@ -284,6 +330,18 @@ def core.cmp.impls.PartialOrdShared.ge {A : Type _} {B : Type _}
   (PartialOrdInst : core.cmp.PartialOrd A B) (x : A) (y : B) : Result Bool :=
   PartialOrdInst.ge x y
 
+@[expose, simp, rust_fun "core::cmp::impls::{core::cmp::PartialOrd<&'a @A, &'b @B>}::__chaining_less"]
+def core.cmp.impls.PartialOrdShared.chaining_less {A : Type _} {B : Type _}
+  (PartialOrdInst : core.cmp.PartialOrd A B) (x : A) (y : B) :
+  Result (core.ops.control_flow.ControlFlow Bool Unit) :=
+  PartialOrdInst.chaining_less x y
+
+@[expose, simp, rust_fun "core::cmp::impls::{core::cmp::PartialOrd<&'a @A, &'b @B>}::__chaining_greater"]
+def core.cmp.impls.PartialOrdShared.chaining_greater {A : Type _} {B : Type _}
+  (PartialOrdInst : core.cmp.PartialOrd A B) (x : A) (y : B) :
+  Result (core.ops.control_flow.ControlFlow Bool Unit) :=
+  PartialOrdInst.chaining_greater x y
+
 @[expose, reducible, rust_trait_impl "core::cmp::PartialOrd<&'a @A, &'b @B>"]
 def core.cmp.PartialOrdShared {A : Type _} {B : Type _}
   (PartialOrdInst : core.cmp.PartialOrd A B) : core.cmp.PartialOrd A B := {
@@ -293,6 +351,8 @@ def core.cmp.PartialOrdShared {A : Type _} {B : Type _}
   le := core.cmp.impls.PartialOrdShared.le PartialOrdInst
   gt := core.cmp.impls.PartialOrdShared.gt PartialOrdInst
   ge := core.cmp.impls.PartialOrdShared.ge PartialOrdInst
+  chaining_less := core.cmp.impls.PartialOrdShared.chaining_less PartialOrdInst
+  chaining_greater := core.cmp.impls.PartialOrdShared.chaining_greater PartialOrdInst
 }
 
 end Aeneas.Std

@@ -39,6 +39,11 @@
     [-no-builtin core::num::* -builtin core::num::FpCategory] keeps the models
     of [FpCategory] and [f32::classify].
 
+    The trait [core::marker::Sized] always keeps its model, with its
+    implementations: the compiler implements it, so there is no source to
+    translate instead, and it is Aeneas which introduces the references to it
+    (see {!SizedClauses}).
+
     The filters and their closure are applied when the tables are built, so all
     the places which consult a table see the same result. *)
 
@@ -107,10 +112,18 @@ let filters : unit -> filter list =
     about filters which select nothing (typically a typo). *)
 let hits : (string * bool, unit) Hashtbl.t = Hashtbl.create 8
 
+(** The entries that no filter selects: the trait [Sized] and its
+    implementations (see the comments at the top of this file). *)
+let is_always_kept : pattern -> bool =
+  selects false (parse_pattern "core::marker::Sized")
+
 (** Is a builtin entry removed? The last filter which selects it decides; an
     entry that no filter selects is kept. *)
 let is_disabled (pat : pattern) : bool =
-  let selecting = List.filter (fun f -> filter_selects f pat) (filters ()) in
+  let selecting =
+    if is_always_kept pat then []
+    else List.filter (fun f -> filter_selects f pat) (filters ())
+  in
   List.iter (fun f -> Hashtbl.replace hits (f.text, f.disable) ()) selecting;
   match List.rev selecting with
   | [] -> false

@@ -619,10 +619,10 @@ let lean_builtin_funs =
     (* file: "Aeneas/Std/Core/Core.lean", line: 120 *)
     mk_fun "core::clone::impls::{core::clone::Clone<char>}::clone"
       "core.clone.impls.CloneChar.clone" ~can_fail:false;
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 38 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 39 *)
     mk_fun "core::clone::impls::{core::clone::Clone<f32>}::clone"
       "F32.Insts.CoreCloneClone.clone";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 508 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 514 *)
     mk_fun "core::clone::impls::{core::clone::Clone<f64>}::clone"
       "F64.Insts.CoreCloneClone.clone";
     (* file: "Aeneas/Std/Core/Cmp.lean", line: 24 *)
@@ -668,16 +668,16 @@ let lean_builtin_funs =
     (* file: "Aeneas/Std/Core/Cmp.lean", line: 283 *)
     mk_fun "core::cmp::impls::{core::cmp::PartialEq<bool, bool>}::eq"
       "core.cmp.impls.PartialEqBool.eq";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 52 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 58 *)
     mk_fun "core::cmp::impls::{core::cmp::PartialEq<f32, f32>}::eq"
       "F32.Insts.CoreCmpPartialEqF32.eq";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 56 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 62 *)
     mk_fun "core::cmp::impls::{core::cmp::PartialEq<f32, f32>}::ne"
       "F32.Insts.CoreCmpPartialEqF32.ne";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 522 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 533 *)
     mk_fun "core::cmp::impls::{core::cmp::PartialEq<f64, f64>}::eq"
       "F64.Insts.CoreCmpPartialEqF64.eq";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 526 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 537 *)
     mk_fun "core::cmp::impls::{core::cmp::PartialEq<f64, f64>}::ne"
       "F64.Insts.CoreCmpPartialEqF64.ne";
     (* file: "Aeneas/Std/Core/Cmp.lean", line: 339 *)
@@ -709,34 +709,34 @@ let lean_builtin_funs =
     (* file: "Aeneas/Std/Core/Cmp.lean", line: 275 *)
     mk_fun "core::cmp::impls::{core::cmp::PartialOrd<(), ()>}::partial_cmp"
       "core.cmp.impls.PartialOrdUnit.partial_cmp";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 82 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 88 *)
     mk_fun "core::cmp::impls::{core::cmp::PartialOrd<f32, f32>}::ge"
       "F32.Insts.CoreCmpPartialOrdF32.ge";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 78 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 84 *)
     mk_fun "core::cmp::impls::{core::cmp::PartialOrd<f32, f32>}::gt"
       "F32.Insts.CoreCmpPartialOrdF32.gt";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 74 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 80 *)
     mk_fun "core::cmp::impls::{core::cmp::PartialOrd<f32, f32>}::le"
       "F32.Insts.CoreCmpPartialOrdF32.le";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 70 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 76 *)
     mk_fun "core::cmp::impls::{core::cmp::PartialOrd<f32, f32>}::lt"
       "F32.Insts.CoreCmpPartialOrdF32.lt";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 66 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 72 *)
     mk_fun "core::cmp::impls::{core::cmp::PartialOrd<f32, f32>}::partial_cmp"
       "F32.Insts.CoreCmpPartialOrdF32.partial_cmp";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 552 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 563 *)
     mk_fun "core::cmp::impls::{core::cmp::PartialOrd<f64, f64>}::ge"
       "F64.Insts.CoreCmpPartialOrdF64.ge";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 548 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 559 *)
     mk_fun "core::cmp::impls::{core::cmp::PartialOrd<f64, f64>}::gt"
       "F64.Insts.CoreCmpPartialOrdF64.gt";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 544 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 555 *)
     mk_fun "core::cmp::impls::{core::cmp::PartialOrd<f64, f64>}::le"
       "F64.Insts.CoreCmpPartialOrdF64.le";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 540 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 551 *)
     mk_fun "core::cmp::impls::{core::cmp::PartialOrd<f64, f64>}::lt"
       "F64.Insts.CoreCmpPartialOrdF64.lt";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 536 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 547 *)
     mk_fun "core::cmp::impls::{core::cmp::PartialOrd<f64, f64>}::partial_cmp"
       "F64.Insts.CoreCmpPartialOrdF64.partial_cmp";
     (* file: "Aeneas/Std/Core/Cmp.lean", line: 258 *)
@@ -748,401 +748,401 @@ let lean_builtin_funs =
       "core::convert::num::ptr_try_from_impls::{core::convert::TryFrom<u32, \
        usize, core::num::error::TryFromIntError>}::try_from"
       "core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 105 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 111 *)
     mk_fun "core::convert::num::{core::convert::From<f32, bool>}::from"
       "F32.Insts.CoreConvertFromBool.from";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 123 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 129 *)
     mk_fun "core::convert::num::{core::convert::From<f32, i16>}::from"
       "F32.Insts.CoreConvertFromI16.from";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 114 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 120 *)
     mk_fun "core::convert::num::{core::convert::From<f32, i8>}::from"
       "F32.Insts.CoreConvertFromI8.from";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 141 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 147 *)
     mk_fun "core::convert::num::{core::convert::From<f32, u16>}::from"
       "F32.Insts.CoreConvertFromU16.from";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 132 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 138 *)
     mk_fun "core::convert::num::{core::convert::From<f32, u8>}::from"
       "F32.Insts.CoreConvertFromU8.from";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 575 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 586 *)
     mk_fun "core::convert::num::{core::convert::From<f64, bool>}::from"
       "F64.Insts.CoreConvertFromBool.from";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 638 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 649 *)
     mk_fun "core::convert::num::{core::convert::From<f64, f32>}::from"
       "F64.Insts.CoreConvertFromF32.from";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 593 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 604 *)
     mk_fun "core::convert::num::{core::convert::From<f64, i16>}::from"
       "F64.Insts.CoreConvertFromI16.from";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 602 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 613 *)
     mk_fun "core::convert::num::{core::convert::From<f64, i32>}::from"
       "F64.Insts.CoreConvertFromI32.from";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 584 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 595 *)
     mk_fun "core::convert::num::{core::convert::From<f64, i8>}::from"
       "F64.Insts.CoreConvertFromI8.from";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 620 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 631 *)
     mk_fun "core::convert::num::{core::convert::From<f64, u16>}::from"
       "F64.Insts.CoreConvertFromU16.from";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 629 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 640 *)
     mk_fun "core::convert::num::{core::convert::From<f64, u32>}::from"
       "F64.Insts.CoreConvertFromU32.from";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 611 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 622 *)
     mk_fun "core::convert::num::{core::convert::From<f64, u8>}::from"
       "F64.Insts.CoreConvertFromU8.from";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 476 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 482 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        i128>}::to_int_checked"
       "F32.Insts.CoreConvertNumFloatToIntI128.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 472 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 478 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        i128>}::to_int_saturating"
       "F32.Insts.CoreConvertNumFloatToIntI128.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 468 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 474 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        i128>}::to_int_unchecked"
       "F32.Insts.CoreConvertNumFloatToIntI128.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 419 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 425 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        i16>}::to_int_checked"
       "F32.Insts.CoreConvertNumFloatToIntI16.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 415 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 421 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        i16>}::to_int_saturating"
       "F32.Insts.CoreConvertNumFloatToIntI16.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 411 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 417 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        i16>}::to_int_unchecked"
       "F32.Insts.CoreConvertNumFloatToIntI16.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 438 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 444 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        i32>}::to_int_checked"
       "F32.Insts.CoreConvertNumFloatToIntI32.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 434 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 440 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        i32>}::to_int_saturating"
       "F32.Insts.CoreConvertNumFloatToIntI32.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 430 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 436 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        i32>}::to_int_unchecked"
       "F32.Insts.CoreConvertNumFloatToIntI32.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 457 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 463 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        i64>}::to_int_checked"
       "F32.Insts.CoreConvertNumFloatToIntI64.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 453 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 459 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        i64>}::to_int_saturating"
       "F32.Insts.CoreConvertNumFloatToIntI64.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 449 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 455 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        i64>}::to_int_unchecked"
       "F32.Insts.CoreConvertNumFloatToIntI64.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 400 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 406 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        i8>}::to_int_checked"
       "F32.Insts.CoreConvertNumFloatToIntI8.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 396 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 402 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        i8>}::to_int_saturating"
       "F32.Insts.CoreConvertNumFloatToIntI8.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 392 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 398 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        i8>}::to_int_unchecked"
       "F32.Insts.CoreConvertNumFloatToIntI8.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 495 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 501 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        isize>}::to_int_checked"
       "F32.Insts.CoreConvertNumFloatToIntIsize.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 491 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 497 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        isize>}::to_int_saturating"
       "F32.Insts.CoreConvertNumFloatToIntIsize.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 487 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 493 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        isize>}::to_int_unchecked"
       "F32.Insts.CoreConvertNumFloatToIntIsize.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 362 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 368 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        u128>}::to_int_checked"
       "F32.Insts.CoreConvertNumFloatToIntU128.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 358 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 364 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        u128>}::to_int_saturating"
       "F32.Insts.CoreConvertNumFloatToIntU128.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 354 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 360 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        u128>}::to_int_unchecked"
       "F32.Insts.CoreConvertNumFloatToIntU128.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 305 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 311 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        u16>}::to_int_checked"
       "F32.Insts.CoreConvertNumFloatToIntU16.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 301 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 307 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        u16>}::to_int_saturating"
       "F32.Insts.CoreConvertNumFloatToIntU16.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 297 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 303 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        u16>}::to_int_unchecked"
       "F32.Insts.CoreConvertNumFloatToIntU16.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 324 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 330 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        u32>}::to_int_checked"
       "F32.Insts.CoreConvertNumFloatToIntU32.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 320 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 326 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        u32>}::to_int_saturating"
       "F32.Insts.CoreConvertNumFloatToIntU32.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 316 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 322 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        u32>}::to_int_unchecked"
       "F32.Insts.CoreConvertNumFloatToIntU32.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 343 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 349 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        u64>}::to_int_checked"
       "F32.Insts.CoreConvertNumFloatToIntU64.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 339 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 345 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        u64>}::to_int_saturating"
       "F32.Insts.CoreConvertNumFloatToIntU64.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 335 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 341 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        u64>}::to_int_unchecked"
       "F32.Insts.CoreConvertNumFloatToIntU64.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 286 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 292 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        u8>}::to_int_checked"
       "F32.Insts.CoreConvertNumFloatToIntU8.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 282 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 288 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        u8>}::to_int_saturating"
       "F32.Insts.CoreConvertNumFloatToIntU8.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 278 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 284 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        u8>}::to_int_unchecked"
       "F32.Insts.CoreConvertNumFloatToIntU8.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 381 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 387 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        usize>}::to_int_checked"
       "F32.Insts.CoreConvertNumFloatToIntUsize.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 377 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 383 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        usize>}::to_int_saturating"
       "F32.Insts.CoreConvertNumFloatToIntUsize.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 373 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 379 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f32, \
        usize>}::to_int_unchecked"
       "F32.Insts.CoreConvertNumFloatToIntUsize.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 973 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 984 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        i128>}::to_int_checked"
       "F64.Insts.CoreConvertNumFloatToIntI128.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 969 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 980 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        i128>}::to_int_saturating"
       "F64.Insts.CoreConvertNumFloatToIntI128.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 965 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 976 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        i128>}::to_int_unchecked"
       "F64.Insts.CoreConvertNumFloatToIntI128.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 916 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 927 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        i16>}::to_int_checked"
       "F64.Insts.CoreConvertNumFloatToIntI16.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 912 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 923 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        i16>}::to_int_saturating"
       "F64.Insts.CoreConvertNumFloatToIntI16.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 908 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 919 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        i16>}::to_int_unchecked"
       "F64.Insts.CoreConvertNumFloatToIntI16.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 935 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 946 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        i32>}::to_int_checked"
       "F64.Insts.CoreConvertNumFloatToIntI32.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 931 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 942 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        i32>}::to_int_saturating"
       "F64.Insts.CoreConvertNumFloatToIntI32.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 927 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 938 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        i32>}::to_int_unchecked"
       "F64.Insts.CoreConvertNumFloatToIntI32.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 954 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 965 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        i64>}::to_int_checked"
       "F64.Insts.CoreConvertNumFloatToIntI64.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 950 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 961 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        i64>}::to_int_saturating"
       "F64.Insts.CoreConvertNumFloatToIntI64.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 946 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 957 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        i64>}::to_int_unchecked"
       "F64.Insts.CoreConvertNumFloatToIntI64.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 897 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 908 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        i8>}::to_int_checked"
       "F64.Insts.CoreConvertNumFloatToIntI8.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 893 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 904 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        i8>}::to_int_saturating"
       "F64.Insts.CoreConvertNumFloatToIntI8.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 889 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 900 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        i8>}::to_int_unchecked"
       "F64.Insts.CoreConvertNumFloatToIntI8.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 992 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 1003 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        isize>}::to_int_checked"
       "F64.Insts.CoreConvertNumFloatToIntIsize.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 988 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 999 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        isize>}::to_int_saturating"
       "F64.Insts.CoreConvertNumFloatToIntIsize.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 984 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 995 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        isize>}::to_int_unchecked"
       "F64.Insts.CoreConvertNumFloatToIntIsize.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 859 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 870 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        u128>}::to_int_checked"
       "F64.Insts.CoreConvertNumFloatToIntU128.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 855 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 866 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        u128>}::to_int_saturating"
       "F64.Insts.CoreConvertNumFloatToIntU128.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 851 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 862 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        u128>}::to_int_unchecked"
       "F64.Insts.CoreConvertNumFloatToIntU128.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 802 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 813 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        u16>}::to_int_checked"
       "F64.Insts.CoreConvertNumFloatToIntU16.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 798 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 809 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        u16>}::to_int_saturating"
       "F64.Insts.CoreConvertNumFloatToIntU16.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 794 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 805 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        u16>}::to_int_unchecked"
       "F64.Insts.CoreConvertNumFloatToIntU16.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 821 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 832 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        u32>}::to_int_checked"
       "F64.Insts.CoreConvertNumFloatToIntU32.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 817 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 828 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        u32>}::to_int_saturating"
       "F64.Insts.CoreConvertNumFloatToIntU32.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 813 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 824 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        u32>}::to_int_unchecked"
       "F64.Insts.CoreConvertNumFloatToIntU32.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 840 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 851 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        u64>}::to_int_checked"
       "F64.Insts.CoreConvertNumFloatToIntU64.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 836 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 847 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        u64>}::to_int_saturating"
       "F64.Insts.CoreConvertNumFloatToIntU64.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 832 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 843 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        u64>}::to_int_unchecked"
       "F64.Insts.CoreConvertNumFloatToIntU64.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 783 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 794 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        u8>}::to_int_checked"
       "F64.Insts.CoreConvertNumFloatToIntU8.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 779 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 790 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        u8>}::to_int_saturating"
       "F64.Insts.CoreConvertNumFloatToIntU8.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 775 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 786 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        u8>}::to_int_unchecked"
       "F64.Insts.CoreConvertNumFloatToIntU8.to_int_unchecked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 878 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 889 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        usize>}::to_int_checked"
       "F64.Insts.CoreConvertNumFloatToIntUsize.to_int_checked";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 874 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 885 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        usize>}::to_int_saturating"
       "F64.Insts.CoreConvertNumFloatToIntUsize.to_int_saturating";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 870 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 881 *)
     mk_fun
       "core::convert::num::{core::convert::num::FloatToInt<f64, \
        usize>}::to_int_unchecked"
@@ -1159,10 +1159,10 @@ let lean_builtin_funs =
     (* file: "Aeneas/Std/Core/Default.lean", line: 12 *)
     mk_fun "core::default::{core::default::Default<bool>}::default"
       "core.default.DefaultBool.default";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 96 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 102 *)
     mk_fun "core::default::{core::default::Default<f32>}::default"
       "F32.Insts.CoreDefaultDefault.default";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 566 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 577 *)
     mk_fun "core::default::{core::default::Default<f64>}::default"
       "F64.Insts.CoreDefaultDefault.default";
     (* file: "Aeneas/Std/Float/Glue/Methods.lean", line: 41 *)
@@ -1438,6 +1438,8 @@ let lean_builtin_funs =
     (* file: "Aeneas/Std/Core/Discriminant.lean", line: 28 *)
     mk_fun "core::intrinsics::discriminant_value"
       "core.intrinsics.discriminant_value";
+    (* file: "Aeneas/Std/Core/Mem.lean", line: 20 *)
+    mk_fun "core::intrinsics::size_of" "core.intrinsics.size_of";
     (* file: "Aeneas/Std/Core/Iter.lean", line: 541 *)
     mk_fun
       "core::iter::adapters::enumerate::{core::iter::traits::iterator::Iterator<core::iter::adapters::enumerate::Enumerate<@I>, \
@@ -1726,6 +1728,8 @@ let lean_builtin_funs =
       "core.iter.traits.iterator.Iterator.zip.trait_default";
     (* file: "Aeneas/Std/Core/Core.lean", line: 56 *)
     mk_fun "core::mem::replace" "core.mem.replace" ~can_fail:false ~lift:false;
+    (* file: "Aeneas/Std/Core/Mem.lean", line: 25 *)
+    mk_fun "core::mem::size_of" "core.mem.size_of";
     (* file: "Aeneas/Std/Core/Core.lean", line: 60 *)
     mk_fun "core::mem::swap" "core.mem.swap" ~can_fail:false ~lift:false;
     (* file: "Aeneas/Std/Scalar/Abs.lean", line: 31 *)
@@ -2005,10 +2009,10 @@ let lean_builtin_funs =
     (* file: "Aeneas/Std/Scalar/WrappingOps/Shr.lean", line: 42 *)
     mk_fun "core::num::{usize}::wrapping_shr" "core.num.Usize.wrapping_shr"
       ~can_fail:false;
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 158 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 164 *)
     mk_fun "core::ops::arith::{core::ops::arith::Add<&'0 f32, f32, f32>}::add"
       "Shared0F32.Insts.CoreOpsArithAddF32F32.add";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 655 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 666 *)
     mk_fun "core::ops::arith::{core::ops::arith::Add<&'0 f64, f64, f64>}::add"
       "Shared0F64.Insts.CoreOpsArithAddF64F64.add";
     (* file: "Aeneas/Std/Scalar/Ops/Add.lean", line: 176 *)
@@ -2031,229 +2035,229 @@ let lean_builtin_funs =
     mk_fun
       "core::ops::arith::{core::ops::arith::Add<&'0 usize, usize, usize>}::add"
       "SharedUsize.Insts.CoreOpsArithAddUsizeUsize.add";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 162 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 168 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::Add<&'1 f32, &'0 f32, f32>}::add"
       "Shared1F32.Insts.CoreOpsArithAddShared0F32F32.add";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 659 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 670 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::Add<&'1 f64, &'0 f64, f64>}::add"
       "Shared1F64.Insts.CoreOpsArithAddShared0F64F64.add";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 154 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 160 *)
     mk_fun "core::ops::arith::{core::ops::arith::Add<f32, &'0 f32, f32>}::add"
       "F32.Insts.CoreOpsArithAddShared0F32F32.add";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 150 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 156 *)
     mk_fun "core::ops::arith::{core::ops::arith::Add<f32, f32, f32>}::add"
       "F32.Insts.CoreOpsArithAddF32F32.add";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 651 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 662 *)
     mk_fun "core::ops::arith::{core::ops::arith::Add<f64, &'0 f64, f64>}::add"
       "F64.Insts.CoreOpsArithAddShared0F64F64.add";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 647 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 658 *)
     mk_fun "core::ops::arith::{core::ops::arith::Add<f64, f64, f64>}::add"
       "F64.Insts.CoreOpsArithAddF64F64.add";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 170 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 176 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::AddAssign<f32, &'0 \
        f32>}::add_assign"
       "F32.Insts.CoreOpsArithAddAssignShared0F32.add_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 166 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 172 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::AddAssign<f32, f32>}::add_assign"
       "F32.Insts.CoreOpsArithAddAssignF32.add_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 667 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 678 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::AddAssign<f64, &'0 \
        f64>}::add_assign"
       "F64.Insts.CoreOpsArithAddAssignShared0F64.add_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 663 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 674 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::AddAssign<f64, f64>}::add_assign"
       "F64.Insts.CoreOpsArithAddAssignF64.add_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 230 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 236 *)
     mk_fun "core::ops::arith::{core::ops::arith::Div<&'0 f32, f32, f32>}::div"
       "Shared0F32.Insts.CoreOpsArithDivF32F32.div";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 727 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 738 *)
     mk_fun "core::ops::arith::{core::ops::arith::Div<&'0 f64, f64, f64>}::div"
       "Shared0F64.Insts.CoreOpsArithDivF64F64.div";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 234 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 240 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::Div<&'1 f32, &'0 f32, f32>}::div"
       "Shared1F32.Insts.CoreOpsArithDivShared0F32F32.div";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 731 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 742 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::Div<&'1 f64, &'0 f64, f64>}::div"
       "Shared1F64.Insts.CoreOpsArithDivShared0F64F64.div";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 226 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 232 *)
     mk_fun "core::ops::arith::{core::ops::arith::Div<f32, &'0 f32, f32>}::div"
       "F32.Insts.CoreOpsArithDivShared0F32F32.div";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 222 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 228 *)
     mk_fun "core::ops::arith::{core::ops::arith::Div<f32, f32, f32>}::div"
       "F32.Insts.CoreOpsArithDivF32F32.div";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 723 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 734 *)
     mk_fun "core::ops::arith::{core::ops::arith::Div<f64, &'0 f64, f64>}::div"
       "F64.Insts.CoreOpsArithDivShared0F64F64.div";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 719 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 730 *)
     mk_fun "core::ops::arith::{core::ops::arith::Div<f64, f64, f64>}::div"
       "F64.Insts.CoreOpsArithDivF64F64.div";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 242 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 248 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::DivAssign<f32, &'0 \
        f32>}::div_assign"
       "F32.Insts.CoreOpsArithDivAssignShared0F32.div_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 238 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 244 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::DivAssign<f32, f32>}::div_assign"
       "F32.Insts.CoreOpsArithDivAssignF32.div_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 739 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 750 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::DivAssign<f64, &'0 \
        f64>}::div_assign"
       "F64.Insts.CoreOpsArithDivAssignShared0F64.div_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 735 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 746 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::DivAssign<f64, f64>}::div_assign"
       "F64.Insts.CoreOpsArithDivAssignF64.div_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 206 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 212 *)
     mk_fun "core::ops::arith::{core::ops::arith::Mul<&'0 f32, f32, f32>}::mul"
       "Shared0F32.Insts.CoreOpsArithMulF32F32.mul";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 703 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 714 *)
     mk_fun "core::ops::arith::{core::ops::arith::Mul<&'0 f64, f64, f64>}::mul"
       "Shared0F64.Insts.CoreOpsArithMulF64F64.mul";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 210 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 216 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::Mul<&'1 f32, &'0 f32, f32>}::mul"
       "Shared1F32.Insts.CoreOpsArithMulShared0F32F32.mul";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 707 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 718 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::Mul<&'1 f64, &'0 f64, f64>}::mul"
       "Shared1F64.Insts.CoreOpsArithMulShared0F64F64.mul";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 202 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 208 *)
     mk_fun "core::ops::arith::{core::ops::arith::Mul<f32, &'0 f32, f32>}::mul"
       "F32.Insts.CoreOpsArithMulShared0F32F32.mul";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 198 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 204 *)
     mk_fun "core::ops::arith::{core::ops::arith::Mul<f32, f32, f32>}::mul"
       "F32.Insts.CoreOpsArithMulF32F32.mul";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 699 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 710 *)
     mk_fun "core::ops::arith::{core::ops::arith::Mul<f64, &'0 f64, f64>}::mul"
       "F64.Insts.CoreOpsArithMulShared0F64F64.mul";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 695 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 706 *)
     mk_fun "core::ops::arith::{core::ops::arith::Mul<f64, f64, f64>}::mul"
       "F64.Insts.CoreOpsArithMulF64F64.mul";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 218 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 224 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::MulAssign<f32, &'0 \
        f32>}::mul_assign"
       "F32.Insts.CoreOpsArithMulAssignShared0F32.mul_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 214 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 220 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::MulAssign<f32, f32>}::mul_assign"
       "F32.Insts.CoreOpsArithMulAssignF32.mul_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 715 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 726 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::MulAssign<f64, &'0 \
        f64>}::mul_assign"
       "F64.Insts.CoreOpsArithMulAssignShared0F64.mul_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 711 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 722 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::MulAssign<f64, f64>}::mul_assign"
       "F64.Insts.CoreOpsArithMulAssignF64.mul_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 274 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 280 *)
     mk_fun "core::ops::arith::{core::ops::arith::Neg<&'0 f32, f32>}::neg"
       "Shared0F32.Insts.CoreOpsArithNegF32.neg";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 771 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 782 *)
     mk_fun "core::ops::arith::{core::ops::arith::Neg<&'0 f64, f64>}::neg"
       "Shared0F64.Insts.CoreOpsArithNegF64.neg";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 270 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 276 *)
     mk_fun "core::ops::arith::{core::ops::arith::Neg<f32, f32>}::neg"
       "F32.Insts.CoreOpsArithNegF32.neg";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 767 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 778 *)
     mk_fun "core::ops::arith::{core::ops::arith::Neg<f64, f64>}::neg"
       "F64.Insts.CoreOpsArithNegF64.neg";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 254 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 260 *)
     mk_fun "core::ops::arith::{core::ops::arith::Rem<&'0 f32, f32, f32>}::rem"
       "Shared0F32.Insts.CoreOpsArithRemF32F32.rem";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 751 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 762 *)
     mk_fun "core::ops::arith::{core::ops::arith::Rem<&'0 f64, f64, f64>}::rem"
       "Shared0F64.Insts.CoreOpsArithRemF64F64.rem";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 258 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 264 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::Rem<&'1 f32, &'0 f32, f32>}::rem"
       "Shared1F32.Insts.CoreOpsArithRemShared0F32F32.rem";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 755 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 766 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::Rem<&'1 f64, &'0 f64, f64>}::rem"
       "Shared1F64.Insts.CoreOpsArithRemShared0F64F64.rem";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 250 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 256 *)
     mk_fun "core::ops::arith::{core::ops::arith::Rem<f32, &'0 f32, f32>}::rem"
       "F32.Insts.CoreOpsArithRemShared0F32F32.rem";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 246 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 252 *)
     mk_fun "core::ops::arith::{core::ops::arith::Rem<f32, f32, f32>}::rem"
       "F32.Insts.CoreOpsArithRemF32F32.rem";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 747 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 758 *)
     mk_fun "core::ops::arith::{core::ops::arith::Rem<f64, &'0 f64, f64>}::rem"
       "F64.Insts.CoreOpsArithRemShared0F64F64.rem";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 743 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 754 *)
     mk_fun "core::ops::arith::{core::ops::arith::Rem<f64, f64, f64>}::rem"
       "F64.Insts.CoreOpsArithRemF64F64.rem";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 266 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 272 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::RemAssign<f32, &'0 \
        f32>}::rem_assign"
       "F32.Insts.CoreOpsArithRemAssignShared0F32.rem_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 262 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 268 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::RemAssign<f32, f32>}::rem_assign"
       "F32.Insts.CoreOpsArithRemAssignF32.rem_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 763 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 774 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::RemAssign<f64, &'0 \
        f64>}::rem_assign"
       "F64.Insts.CoreOpsArithRemAssignShared0F64.rem_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 759 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 770 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::RemAssign<f64, f64>}::rem_assign"
       "F64.Insts.CoreOpsArithRemAssignF64.rem_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 182 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 188 *)
     mk_fun "core::ops::arith::{core::ops::arith::Sub<&'0 f32, f32, f32>}::sub"
       "Shared0F32.Insts.CoreOpsArithSubF32F32.sub";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 679 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 690 *)
     mk_fun "core::ops::arith::{core::ops::arith::Sub<&'0 f64, f64, f64>}::sub"
       "Shared0F64.Insts.CoreOpsArithSubF64F64.sub";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 186 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 192 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::Sub<&'1 f32, &'0 f32, f32>}::sub"
       "Shared1F32.Insts.CoreOpsArithSubShared0F32F32.sub";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 683 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 694 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::Sub<&'1 f64, &'0 f64, f64>}::sub"
       "Shared1F64.Insts.CoreOpsArithSubShared0F64F64.sub";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 178 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 184 *)
     mk_fun "core::ops::arith::{core::ops::arith::Sub<f32, &'0 f32, f32>}::sub"
       "F32.Insts.CoreOpsArithSubShared0F32F32.sub";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 174 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 180 *)
     mk_fun "core::ops::arith::{core::ops::arith::Sub<f32, f32, f32>}::sub"
       "F32.Insts.CoreOpsArithSubF32F32.sub";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 675 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 686 *)
     mk_fun "core::ops::arith::{core::ops::arith::Sub<f64, &'0 f64, f64>}::sub"
       "F64.Insts.CoreOpsArithSubShared0F64F64.sub";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 671 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 682 *)
     mk_fun "core::ops::arith::{core::ops::arith::Sub<f64, f64, f64>}::sub"
       "F64.Insts.CoreOpsArithSubF64F64.sub";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 194 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 200 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::SubAssign<f32, &'0 \
        f32>}::sub_assign"
       "F32.Insts.CoreOpsArithSubAssignShared0F32.sub_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 190 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 196 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::SubAssign<f32, f32>}::sub_assign"
       "F32.Insts.CoreOpsArithSubAssignF32.sub_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 691 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 702 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::SubAssign<f64, &'0 \
        f64>}::sub_assign"
       "F64.Insts.CoreOpsArithSubAssignShared0F64.sub_assign";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 687 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 698 *)
     mk_fun
       "core::ops::arith::{core::ops::arith::SubAssign<f64, f64>}::sub_assign"
       "F64.Insts.CoreOpsArithSubAssignF64.sub_assign";
@@ -2810,7 +2814,7 @@ let lean_builtin_trait_decls =
     (* file: "Aeneas/Std/Core/Convert.lean", line: 49 *)
     mk_trait_decl "core::convert::TryInto" "core.convert.TryInto"
       ~methods:[ ("try_into", "try_into") ];
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 30 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 31 *)
     mk_trait_decl "core::convert::num::FloatToInt" "core.convert.num.FloatToInt"
       ~methods:
         [
@@ -2909,9 +2913,12 @@ let lean_builtin_trait_decls =
           "hashInst";
         ]
       ~types:[ ("Discriminant", "Discriminant") ];
-    (* file: "Aeneas/Std/Core/Marker.lean", line: 10 *)
+    (* file: "Aeneas/Std/Core/Marker.lean", line: 12 *)
     mk_trait_decl "core::marker::Freeze" "core.marker.Freeze";
-    (* file: "Aeneas/Std/Core/Marker.lean", line: 7 *)
+    (* file: "Aeneas/Std/Core/Marker.lean", line: 29 *)
+    mk_trait_decl "core::marker::Sized" "core.marker.Sized"
+      ~consts:[ mk_trait_const ~can_fail:false "SIZE" "SIZE" ];
+    (* file: "Aeneas/Std/Core/Marker.lean", line: 9 *)
     mk_trait_decl "core::marker::StructuralPartialEq"
       "core.marker.StructuralPartialEq";
     (* file: "Aeneas/Std/Core/Ops.lean", line: 31 *)
@@ -2991,9 +2998,9 @@ let lean_builtin_trait_impls =
     mk_trait_impl "core::clone::Clone<bool>" "core.clone.CloneBool";
     (* file: "Aeneas/Std/Core/Core.lean", line: 123 *)
     mk_trait_impl "core::clone::Clone<char>" "core.clone.CloneChar";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 42 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 43 *)
     mk_trait_impl "core::clone::Clone<f32>" "F32.Insts.CoreCloneClone";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 512 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 518 *)
     mk_trait_impl "core::clone::Clone<f64>" "F64.Insts.CoreCloneClone";
     (* file: "Aeneas/Std/Core/Cmp.lean", line: 301 *)
     mk_trait_impl "core::cmp::PartialEq<&'a @A, &'b @B>"
@@ -3011,19 +3018,19 @@ let lean_builtin_trait_impls =
       ~keep_params:(Some [ true; true; false; false ]);
     (* file: "Aeneas/Std/Core/Cmp.lean", line: 286 *)
     mk_trait_impl "core::cmp::PartialEq<bool, bool>" "core.cmp.PartialEqBool";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 60 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 66 *)
     mk_trait_impl "core::cmp::PartialEq<f32, f32>"
       "F32.Insts.CoreCmpPartialEqF32";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 530 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 541 *)
     mk_trait_impl "core::cmp::PartialEq<f64, f64>"
       "F64.Insts.CoreCmpPartialEqF64";
     (* file: "Aeneas/Std/Core/Cmp.lean", line: 345 *)
     mk_trait_impl "core::cmp::PartialOrd<&'a @A, &'b @B>"
       "core.cmp.PartialOrdShared";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 86 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 92 *)
     mk_trait_impl "core::cmp::PartialOrd<f32, f32>"
       "F32.Insts.CoreCmpPartialOrdF32";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 556 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 567 *)
     mk_trait_impl "core::cmp::PartialOrd<f64, f64>"
       "F64.Insts.CoreCmpPartialOrdF64";
     (* file: "Aeneas/Std/Alloc/Boxed.lean", line: 38 *)
@@ -3043,33 +3050,33 @@ let lean_builtin_trait_impls =
     (* file: "Aeneas/Std/Alloc/Vec.lean", line: 587 *)
     mk_trait_impl "core::convert::From<alloc::vec::Vec<@T>, [@T; @N]>"
       "core.convert.FromVecArray";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 109 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 115 *)
     mk_trait_impl "core::convert::From<f32, bool>"
       "F32.Insts.CoreConvertFromBool";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 127 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 133 *)
     mk_trait_impl "core::convert::From<f32, i16>" "F32.Insts.CoreConvertFromI16";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 118 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 124 *)
     mk_trait_impl "core::convert::From<f32, i8>" "F32.Insts.CoreConvertFromI8";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 145 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 151 *)
     mk_trait_impl "core::convert::From<f32, u16>" "F32.Insts.CoreConvertFromU16";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 136 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 142 *)
     mk_trait_impl "core::convert::From<f32, u8>" "F32.Insts.CoreConvertFromU8";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 579 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 590 *)
     mk_trait_impl "core::convert::From<f64, bool>"
       "F64.Insts.CoreConvertFromBool";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 642 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 653 *)
     mk_trait_impl "core::convert::From<f64, f32>" "F64.Insts.CoreConvertFromF32";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 597 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 608 *)
     mk_trait_impl "core::convert::From<f64, i16>" "F64.Insts.CoreConvertFromI16";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 606 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 617 *)
     mk_trait_impl "core::convert::From<f64, i32>" "F64.Insts.CoreConvertFromI32";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 588 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 599 *)
     mk_trait_impl "core::convert::From<f64, i8>" "F64.Insts.CoreConvertFromI8";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 624 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 635 *)
     mk_trait_impl "core::convert::From<f64, u16>" "F64.Insts.CoreConvertFromU16";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 633 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 644 *)
     mk_trait_impl "core::convert::From<f64, u32>" "F64.Insts.CoreConvertFromU32";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 615 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 626 *)
     mk_trait_impl "core::convert::From<f64, u8>" "F64.Insts.CoreConvertFromU8";
     (* file: "Aeneas/Std/Core/Convert.lean", line: 21 *)
     mk_trait_impl "core::convert::Into<@Self, @T>" "core.convert.IntoFrom";
@@ -3081,76 +3088,76 @@ let lean_builtin_trait_impls =
     (* file: "Aeneas/Std/Core/Convert.lean", line: 64 *)
     mk_trait_impl "core::convert::TryInto<@T, @U, @E>"
       "core.convert.TryInto.Blanket";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 480 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 486 *)
     mk_trait_impl "core::convert::num::FloatToInt<f32, i128>"
       "F32.Insts.CoreConvertNumFloatToIntI128";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 423 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 429 *)
     mk_trait_impl "core::convert::num::FloatToInt<f32, i16>"
       "F32.Insts.CoreConvertNumFloatToIntI16";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 442 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 448 *)
     mk_trait_impl "core::convert::num::FloatToInt<f32, i32>"
       "F32.Insts.CoreConvertNumFloatToIntI32";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 461 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 467 *)
     mk_trait_impl "core::convert::num::FloatToInt<f32, i64>"
       "F32.Insts.CoreConvertNumFloatToIntI64";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 404 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 410 *)
     mk_trait_impl "core::convert::num::FloatToInt<f32, i8>"
       "F32.Insts.CoreConvertNumFloatToIntI8";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 499 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 505 *)
     mk_trait_impl "core::convert::num::FloatToInt<f32, isize>"
       "F32.Insts.CoreConvertNumFloatToIntIsize";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 366 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 372 *)
     mk_trait_impl "core::convert::num::FloatToInt<f32, u128>"
       "F32.Insts.CoreConvertNumFloatToIntU128";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 309 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 315 *)
     mk_trait_impl "core::convert::num::FloatToInt<f32, u16>"
       "F32.Insts.CoreConvertNumFloatToIntU16";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 328 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 334 *)
     mk_trait_impl "core::convert::num::FloatToInt<f32, u32>"
       "F32.Insts.CoreConvertNumFloatToIntU32";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 347 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 353 *)
     mk_trait_impl "core::convert::num::FloatToInt<f32, u64>"
       "F32.Insts.CoreConvertNumFloatToIntU64";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 290 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 296 *)
     mk_trait_impl "core::convert::num::FloatToInt<f32, u8>"
       "F32.Insts.CoreConvertNumFloatToIntU8";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 385 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 391 *)
     mk_trait_impl "core::convert::num::FloatToInt<f32, usize>"
       "F32.Insts.CoreConvertNumFloatToIntUsize";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 977 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 988 *)
     mk_trait_impl "core::convert::num::FloatToInt<f64, i128>"
       "F64.Insts.CoreConvertNumFloatToIntI128";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 920 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 931 *)
     mk_trait_impl "core::convert::num::FloatToInt<f64, i16>"
       "F64.Insts.CoreConvertNumFloatToIntI16";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 939 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 950 *)
     mk_trait_impl "core::convert::num::FloatToInt<f64, i32>"
       "F64.Insts.CoreConvertNumFloatToIntI32";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 958 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 969 *)
     mk_trait_impl "core::convert::num::FloatToInt<f64, i64>"
       "F64.Insts.CoreConvertNumFloatToIntI64";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 901 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 912 *)
     mk_trait_impl "core::convert::num::FloatToInt<f64, i8>"
       "F64.Insts.CoreConvertNumFloatToIntI8";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 996 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 1007 *)
     mk_trait_impl "core::convert::num::FloatToInt<f64, isize>"
       "F64.Insts.CoreConvertNumFloatToIntIsize";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 863 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 874 *)
     mk_trait_impl "core::convert::num::FloatToInt<f64, u128>"
       "F64.Insts.CoreConvertNumFloatToIntU128";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 806 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 817 *)
     mk_trait_impl "core::convert::num::FloatToInt<f64, u16>"
       "F64.Insts.CoreConvertNumFloatToIntU16";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 825 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 836 *)
     mk_trait_impl "core::convert::num::FloatToInt<f64, u32>"
       "F64.Insts.CoreConvertNumFloatToIntU32";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 844 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 855 *)
     mk_trait_impl "core::convert::num::FloatToInt<f64, u64>"
       "F64.Insts.CoreConvertNumFloatToIntU64";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 787 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 798 *)
     mk_trait_impl "core::convert::num::FloatToInt<f64, u8>"
       "F64.Insts.CoreConvertNumFloatToIntU8";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 882 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 893 *)
     mk_trait_impl "core::convert::num::FloatToInt<f64, usize>"
       "F64.Insts.CoreConvertNumFloatToIntUsize";
     (* file: "Aeneas/Std/Core/Convert.lean", line: 58 *)
@@ -3161,9 +3168,9 @@ let lean_builtin_trait_impls =
       "core.default.DefaultArrayEmpty";
     (* file: "Aeneas/Std/Array/Array.lean", line: 461 *)
     mk_trait_impl "core::default::Default<[@T; @N]>" "core.default.DefaultArray";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 100 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 106 *)
     mk_trait_impl "core::default::Default<f32>" "F32.Insts.CoreDefaultDefault";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 570 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 581 *)
     mk_trait_impl "core::default::Default<f64>" "F64.Insts.CoreDefaultDefault";
     (* file: "Aeneas/Std/Core/Fmt.lean", line: 172 *)
     mk_trait_impl "core::fmt::Debug<&'0 @T>" "core.fmt.DebugShared";
@@ -3305,10 +3312,44 @@ let lean_builtin_trait_impls =
     mk_trait_impl "core::marker::Copy<bool>" "core.marker.CopyBool";
     (* file: "Aeneas/Std/Core/Core.lean", line: 129 *)
     mk_trait_impl "core::marker::Copy<char>" "core.marker.CopyChar";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 47 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 48 *)
     mk_trait_impl "core::marker::Copy<f32>" "F32.Insts.CoreMarkerCopy";
-    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 517 *)
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 523 *)
     mk_trait_impl "core::marker::Copy<f64>" "F64.Insts.CoreMarkerCopy";
+    (* file: "Aeneas/Std/Core/Marker.lean", line: 34 *)
+    mk_trait_impl "core::marker::Sized<()>" "core.marker.SizedUnit";
+    (* file: "Aeneas/Std/Core/Marker.lean", line: 37 *)
+    mk_trait_impl "core::marker::Sized<bool>" "core.marker.SizedBool";
+    (* file: "Aeneas/Std/Core/Marker.lean", line: 40 *)
+    mk_trait_impl "core::marker::Sized<char>" "core.marker.SizedChar";
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 53 *)
+    mk_trait_impl "core::marker::Sized<f32>" "F32.Insts.CoreMarkerSized";
+    (* file: "Aeneas/Std/Float/Glue/Traits.lean", line: 528 *)
+    mk_trait_impl "core::marker::Sized<f64>" "F64.Insts.CoreMarkerSized";
+    (* file: "Aeneas/Std/Core/Marker.lean", line: 70 *)
+    mk_trait_impl "core::marker::Sized<i128>" "core.marker.SizedI128";
+    (* file: "Aeneas/Std/Core/Marker.lean", line: 61 *)
+    mk_trait_impl "core::marker::Sized<i16>" "core.marker.SizedI16";
+    (* file: "Aeneas/Std/Core/Marker.lean", line: 64 *)
+    mk_trait_impl "core::marker::Sized<i32>" "core.marker.SizedI32";
+    (* file: "Aeneas/Std/Core/Marker.lean", line: 67 *)
+    mk_trait_impl "core::marker::Sized<i64>" "core.marker.SizedI64";
+    (* file: "Aeneas/Std/Core/Marker.lean", line: 58 *)
+    mk_trait_impl "core::marker::Sized<i8>" "core.marker.SizedI8";
+    (* file: "Aeneas/Std/Core/Marker.lean", line: 87 *)
+    mk_trait_impl "core::marker::Sized<isize>" "core.marker.SizedIsize";
+    (* file: "Aeneas/Std/Core/Marker.lean", line: 55 *)
+    mk_trait_impl "core::marker::Sized<u128>" "core.marker.SizedU128";
+    (* file: "Aeneas/Std/Core/Marker.lean", line: 46 *)
+    mk_trait_impl "core::marker::Sized<u16>" "core.marker.SizedU16";
+    (* file: "Aeneas/Std/Core/Marker.lean", line: 49 *)
+    mk_trait_impl "core::marker::Sized<u32>" "core.marker.SizedU32";
+    (* file: "Aeneas/Std/Core/Marker.lean", line: 52 *)
+    mk_trait_impl "core::marker::Sized<u64>" "core.marker.SizedU64";
+    (* file: "Aeneas/Std/Core/Marker.lean", line: 43 *)
+    mk_trait_impl "core::marker::Sized<u8>" "core.marker.SizedU8";
+    (* file: "Aeneas/Std/Core/Marker.lean", line: 84 *)
+    mk_trait_impl "core::marker::Sized<usize>" "core.marker.SizedUsize";
     (* file: "Aeneas/Std/Alloc/Boxed.lean", line: 20 *)
     mk_trait_impl "core::ops::deref::Deref<Box<@T>, @T>"
       "core.ops.deref.DerefBoxInst"

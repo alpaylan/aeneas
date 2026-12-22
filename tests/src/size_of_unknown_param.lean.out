@@ -1,0 +1,5 @@
+[[92mInfo[39m ] Imported: tests/llbc/size_of_unknown_param.llbc
+[[91mError[39m] Unknown trait found: '@Type1_0: Sized'. This size is needed by 'size_of', here or in a definition which is used here, but it is not known: the definition can't take the size of this type parameter as an argument (it is the declaration of a type or of a trait, or a method of a trait which has a model in the backend library)
+Source: 'tests/src/size_of_unknown_param.rs', lines 10:0-14:1
+Compiler source: symbolic/SymbolicToPureTypes.ml, line 145
+

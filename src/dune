@@ -111,6 +111,7 @@
   ReorderDecls
   SCC
   Scalars
+  SizedClauses
   StringUtils
   Substitute
   SymbolicAst

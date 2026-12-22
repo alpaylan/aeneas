@@ -155,31 +155,6 @@ axiom core.intrinsics.sub_with_overflow
 axiom core.intrinsics.mul_with_overflow
   {T : Type _} : T → T → Result (T × Bool)
 
-/-- [core::intrinsics::size_of]:
-    Source: '/rustc/library/core/src/intrinsics/mod.rs', lines 2908:0-2908:29
-    Name pattern: [core::intrinsics::size_of]
-    Visibility: public -/
-@[rust_fun "core::intrinsics::size_of"]
-axiom core.intrinsics.size_of (T : Type _) : Result Std.Usize
-
-/-- [core::mem::SizedTypeProperties::SIZE]
-    Source: '/rustc/library/core/src/mem/mod.rs', lines 1600:4-1600:21
-    Name pattern: [core::mem::SizedTypeProperties::SIZE]
-    Visibility: public -/
-@[global_simps, irreducible, trait_default, rust_const
-  "core::mem::SizedTypeProperties::SIZE"]
-def core.mem.SizedTypeProperties.SIZE.default (Self : Type _)
-  : Result Std.Usize :=
-  core.intrinsics.size_of Self
-
-/-- [core::mem::size_of]:
-    Source: '/rustc/library/core/src/mem/mod.rs', lines 375:0-375:34
-    Name pattern: [core::mem::size_of]
-    Visibility: public -/
-@[rust_fun "core::mem::size_of"]
-def core.mem.size_of (T : Type _) : Result Std.Usize := do
-  core.mem.SizedTypeProperties.SIZE.default T
-
 /-- [core::num::error::IntErrorKind]
     Source: '/rustc/library/core/src/num/error.rs', lines 88:0-88:21
     Name pattern: [core::num::error::IntErrorKind]
@@ -325,14 +300,14 @@ def core.num.I16.MIN : Result Std.I16 := do
     Visibility: public -/
 @[rust_fun "core::num::can_not_overflow"]
 def core.num.can_not_overflow
-  (T : Type _) (radix : Std.U32) (is_signed_ty : Bool) (digits : Slice Std.U8)
-  :
+  {T : Type _} (markerSizedInst : core.marker.Sized T) (radix : Std.U32)
+  (is_signed_ty : Bool) (digits : Slice Std.U8) :
   Result Bool
   := do
   if radix <= 16#u32
   then
     let i := Slice.len digits
-    let i1 ← core.mem.size_of T
+    let i1 ← core.mem.size_of markerSizedInst
     let i2 ← i1 * 2#usize
     let i3 ← lift (UScalar.cast_fromBool .Usize is_signed_ty)
     let i4 ← i2 - i3
@@ -860,7 +835,8 @@ def core.num.I16.from_ascii_bytes_radix_impl
                 | _ => ok (true, src)
               else ok (true, src)
             let b1 ←
-              core.num.can_not_overflow Std.I16 radix (0#i16 > i) digits
+              core.num.can_not_overflow core.marker.SizedI16 radix (0#i16 > i)
+                digits
             if b1
             then
               if is_positive
@@ -910,7 +886,9 @@ def core.num.I16.from_ascii_bytes_radix_impl
                 else ok (true, src)
               | _ => ok (true, src)
             else ok (true, src)
-          let b1 ← core.num.can_not_overflow Std.I16 radix (0#i16 > i) digits
+          let b1 ←
+            core.num.can_not_overflow core.marker.SizedI16 radix (0#i16 > i)
+              digits
           if b1
           then
             if is_positive

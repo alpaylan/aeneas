@@ -57,6 +57,22 @@ def choose {T : Type _} (b : Bool) (x : T) (y : T) :
 ```
 The backward function propagates updates back to the original variables.
 
+### `size_of` and the `core.marker.Sized` argument
+
+A Rust function which is generic in `T` and needs the size of `T` (it uses `size_of::<T>()`, or
+calls a function which does) takes an extra argument `sizedInst : core.marker.Sized T` in Lean
+(the generated name is `markerSizedInst` or `coremarkerSizedInst`, with a number if there are
+several). `size_of` returns `sizedInst.SIZE`.
+
+- **In a spec about a generic `T`**, quantify over the instance, and state what you need of
+  `sizedInst.SIZE` as preconditions (e.g., `len.val * sizedInst.SIZE.val ≤ Usize.max`):
+  nothing else is known about it. `step` knows the spec of `size_of`.
+- **For a concrete type**, use the instance that the generated code uses (`core.marker.SizedU16`,
+  `F32.Insts.CoreMarkerSized`, ...): its `SIZE` reduces to a literal. The size of `usize` and
+  `isize` is `core.marker.pointerSize`, i.e. `System.Platform.numBits / 8`.
+- **Never pick the instance from the Lean type**: `u8` and `&u8` are both translated to `U8`, and
+  have different sizes.
+
 ### Writing models of Rust code
 When writing hand-written models of Rust functions (e.g., in `FunsExternal.lean`):
 - **Do NOT use `partial`** — `partial` definitions are opaque and cannot be unfolded or

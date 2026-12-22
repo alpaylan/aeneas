@@ -3,6 +3,7 @@ public import Aeneas.Extract
 public import Aeneas.Std.Core.Core
 public import Aeneas.Std.Core.Cmp
 public import Aeneas.Std.Core.Default
+public import Aeneas.Std.Core.Marker
 public import Aeneas.Std.Float.Rust
 public import Aeneas.Std.Float.Glue.Casts
 @[expose] public section
@@ -10,7 +11,7 @@ public import Aeneas.Std.Float.Glue.Casts
 /-!
 # The trait implementations of `f32` and `f64`
 
-- `Clone`, `Copy`, `PartialEq`, `PartialOrd`, `Default` (`+0.0`) and the lossless `From`
+- `Clone`, `Copy`, `Sized`, `PartialEq`, `PartialOrd`, `Default` (`+0.0`) and the lossless `From`
   conversions: the methods and the implementations, named as Aeneas names them
   (`F64.Insts.CoreCmpPartialEqF64`). There is no `Eq`, `Ord` or `Hash` for floats in Rust.
 - `Add`, `Sub`, `Mul`, `Div`, `Rem`, `Neg` and the `*Assign` traits, with the by-reference forms
@@ -47,6 +48,11 @@ def F32.Insts.CoreCloneClone : core.clone.Clone F32 := {
 @[reducible, rust_trait_impl "core::marker::Copy<f32>"]
 def F32.Insts.CoreMarkerCopy : core.marker.Copy F32 := {
   cloneInst := F32.Insts.CoreCloneClone
+}
+
+@[reducible, rust_trait_impl "core::marker::Sized<f32>"]
+def F32.Insts.CoreMarkerSized : core.marker.Sized F32 := {
+  SIZE := 4#usize
 }
 
 @[rust_fun "core::cmp::impls::{core::cmp::PartialEq<f32, f32>}::eq"]
@@ -517,6 +523,11 @@ def F64.Insts.CoreCloneClone : core.clone.Clone F64 := {
 @[reducible, rust_trait_impl "core::marker::Copy<f64>"]
 def F64.Insts.CoreMarkerCopy : core.marker.Copy F64 := {
   cloneInst := F64.Insts.CoreCloneClone
+}
+
+@[reducible, rust_trait_impl "core::marker::Sized<f64>"]
+def F64.Insts.CoreMarkerSized : core.marker.Sized F64 := {
+  SIZE := 8#usize
 }
 
 @[rust_fun "core::cmp::impls::{core::cmp::PartialEq<f64, f64>}::eq"]

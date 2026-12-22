@@ -10,6 +10,8 @@ Calls to the Rust standard library are translated to *models*: Lean definitions 
 - **Keep it unfoldable**: `@[expose]`, no `private`, no `partial` (use `partial_fixpoint`).
 - **Run `make extract-lean-std`** and commit `src/extract/ExtractBuiltinLean.ml` (CI checks it).
 
+**The size of a type** (`size_of::<T>()`) is the field `SIZE` of its instance of `core.marker.Sized` (`Std/Core/Marker.lean`). A type without an instance has an unknown size, and needing it is an error. Only add an instance for a type whose size the Rust language fixes. Aeneas looks for an instance for the scalars and `()` only (`find_sized_impl` in `src/SizedClauses.ml`): any other type needs a change there too.
+
 ## 2. The documentation's examples as tests
 
 In `tests/src/<name>.rs`, write **every example of the documentation of the new items**, and its corner cases, in two parts:

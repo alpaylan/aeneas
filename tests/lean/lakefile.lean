@@ -183,6 +183,8 @@ package «tests» {}
 @[default_target] lean_lib ScalarSaturatingMul
 @[default_target] lean_lib ScalarUnsignedAbs
 @[default_target] lean_lib SignedRem
+@[default_target] lean_lib SizeOfGeneric
+@[default_target] lean_lib SizeOfNoBuiltin
 @[default_target] lean_lib SlicePtrMetadata
 @[default_target] lean_lib Slices
 @[default_target] lean_lib StandardAxioms

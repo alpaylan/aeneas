@@ -1,0 +1,5 @@
+[[92mInfo[39m ] Imported: tests/llbc/size_of_unknown.llbc
+[[91mError[39m] Unknown trait found: 'size_of_unknown::Pair: Sized'. This size is needed by 'size_of', here or in a definition which is used here, but it is not known: the backend library only gives the sizes of the scalars and of '()' (the layout of a struct or of an enum, for instance, is up to the Rust compiler)
+Source: 'tests/src/size_of_unknown.rs', lines 24:0-26:1
+Compiler source: symbolic/SymbolicToPureTypes.ml, line 145
+

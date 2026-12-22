@@ -4213,6 +4213,40 @@ let drop_bodies_replaced_by_models (crate : crate) : crate =
           Some (List.filter_map (filter_declaration_group keep) declarations);
       }
 
+(** Is an item replaced by a model of the backend library? *)
+let item_is_replaced_by_model (crate : crate) (mctx : Charon.NameMatcher.ctx)
+    (id : item_id) : bool =
+  let open ExtractBuiltin in
+  let is_model map (meta : item_meta) = NameMatcherMap.mem mctx meta.name map in
+  match id with
+  | IdType id ->
+      TypeDeclId.Map.find_opt id crate.type_decls
+      |> Option.fold ~none:false ~some:(fun (d : type_decl) ->
+             is_model (builtin_types_map ()) d.item_meta)
+  | IdFun id ->
+      FunDeclId.Map.find_opt id crate.fun_decls
+      |> Option.fold ~none:false ~some:(fun_is_replaced_by_model crate mctx)
+  | IdGlobal id ->
+      GlobalDeclId.Map.find_opt id crate.global_decls
+      |> Option.fold ~none:false ~some:(fun (d : global_decl) ->
+             is_model (builtin_globals_map ()) d.item_meta)
+  | IdTraitDecl id ->
+      TraitDeclId.Map.find_opt id crate.trait_decls
+      |> Option.fold ~none:false ~some:(fun (d : trait_decl) ->
+             is_model (builtin_trait_decls_map ()) d.item_meta)
+  | IdTraitImpl id ->
+      let is_model (d : trait_impl) =
+        match TraitDeclId.Map.find_opt d.impl_trait.id crate.trait_decls with
+        | None -> false
+        | Some decl ->
+            Option.is_some
+              (NameMatcherMap.find_with_generics_opt mctx decl.item_meta.name
+                 d.impl_trait.generics
+                 (builtin_trait_impls_map ()))
+      in
+      TraitImplId.Map.find_opt id crate.trait_impls
+      |> Option.fold ~none:false ~some:is_model
+
 let apply_passes (crate : crate) : crate =
   (* Passes that apply to the whole crate *)
   let crate = drop_bodies_replaced_by_models crate in
@@ -4297,6 +4331,10 @@ let apply_passes (crate : crate) : crate =
   let crate = rename_type_vars crate in
   let crate = simplify_trait_calls crate in
   let crate = erase_intrinsic_trait_clauses crate in
+  let crate =
+    let mctx = Charon.NameMatcher.ctx_from_crate crate in
+    SizedClauses.add_sized_clauses (item_is_replaced_by_model crate mctx) crate
+  in
   let crate = split_mixed_groups crate in
   [%ltrace "After pre-passes:\n" ^ Print.crate_to_string crate ^ "\n"];
   crate

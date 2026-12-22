@@ -625,7 +625,8 @@ let ctx_type_get_instantiated_variants_fields_types (span : Meta.span)
     (ctx : eval_ctx) (def_id : TypeDeclId.id) (generics : generic_args) :
     (VariantId.id option * ty list) list =
   let def = ctx_lookup_type_decl span ctx def_id in
-  Substitute.type_decl_get_instantiated_variants_fields_types span def generics
+  Substitute.type_decl_get_instantiated_variants_fields_types span ctx.crate def
+    generics
 
 (** Same as [ctx_type_get_instantiated_variants_fields_types], but also erases
     the regions *)
@@ -645,7 +646,8 @@ let ctx_type_get_instantiated_field_types (span : Meta.span) (ctx : eval_ctx)
     (def_id : TypeDeclId.id) (opt_variant_id : VariantId.id option)
     (generics : generic_args) : ty list =
   let def = ctx_lookup_type_decl span ctx def_id in
-  Substitute.type_decl_get_instantiated_field_types def opt_variant_id generics
+  Substitute.type_decl_get_instantiated_field_types span ctx.crate def
+    opt_variant_id generics
 
 (** Same as [ctx_type_get_instantiated_field_types] but also erases the regions
 *)

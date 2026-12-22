@@ -2805,7 +2805,7 @@ let fix_closure_lifetimes (crate : crate) (f : fun_decl) : fun_decl =
         | Some ({ src = ClosureType _; _ } as decl) -> (
             let fields =
               Substitute.type_decl_get_instantiated_variants_fields_types
-                f.item_meta.span decl generics
+                f.item_meta.span crate decl generics
               |> List.concat_map snd
             in
             let regions = ref RegionSet.empty in

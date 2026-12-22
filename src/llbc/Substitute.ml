@@ -34,13 +34,6 @@ let erase_regions_substitute_types (subst : subst) (ty : ty) : ty =
   erase_static_visitor#visit_ty ()
     (Charon.Substitute.erase_regions_substitute_types subst ty)
 
-(** Shadows {!Charon.Substitute.type_decl_get_instantiated_field_etypes} (we
-    also erase the static region) *)
-let type_decl_get_instantiated_field_etypes (def : type_decl)
-    (opt_variant_id : VariantId.id option) (generics : generic_args) : ty list =
-  List.map erase_regions
-    (type_decl_get_instantiated_field_types def opt_variant_id generics)
-
 (* Fails if the variable is bound *)
 let expect_free_var span (var : 'id de_bruijn_var) : 'id =
   match var with
@@ -62,6 +55,106 @@ let make_subst_from_generics file line span (params : generic_params)
   try subst_free_vars (make_sb_subst_from_generics params args tr_self)
   with Invalid_argument _ when not !Config.fail_hard ->
     Errors.internal_error_opt_span file line span
+
+(** {1 The fields of a type declaration}
+
+    The fields of a declaration which is opaque (an external type, or a type
+    made opaque with [--opaque]), an alias, or which Charon failed to translate
+    are not known: a construct which needs them (building a value of the type,
+    reading or writing one of its fields, matching on it) can't be translated.
+
+    Charon's helpers raise [Invalid_argument] or [Failure] in that case, which
+    Aeneas doesn't recover from: a single such construct aborted the whole run.
+    The functions below shadow them, and fail instead with a [CFailure] at the
+    span of the construct, which names the type: only the function containing
+    the construct fails to translate (it gets an error body), and the run goes
+    on. They take the [crate] to name the type in the error. *)
+
+(** Fail at [span] because the fields of [def] are not known (see above). *)
+let raise_type_decl_fields_unknown (span : Meta.span) (crate : crate)
+    (def : type_decl) : 'a =
+  let name =
+    Charon.Print.name_to_string
+      (Charon.Print.crate_to_fmt_env crate)
+      def.item_meta.name
+  in
+  let why =
+    match def.kind with
+    | Opaque ->
+        "it is opaque (an external type, or one made opaque with Charon's \
+         '--opaque'); to use its fields, translate the type from source with \
+         Charon's '--include' on its name"
+    | Alias _ -> "it is an alias"
+    | TDeclError msg -> "Charon failed to translate it: " ^ msg
+    | Struct _ | Enum _ | Union _ -> [%internal_error] span
+  in
+  [%craise] span
+    ("The fields of the type '" ^ name
+   ^ "' are not known, so a value of this type can't be built, read or matched \
+      on: " ^ why)
+
+(** Shadows {!Charon.TypesUtils.type_decl_get_fields} (see above). *)
+let type_decl_get_fields (span : Meta.span) (crate : crate) (def : type_decl)
+    (opt_variant_id : VariantId.id option) : field list =
+  match (def.kind, opt_variant_id) with
+  | Enum variants, Some variant_id ->
+      ([%unwrap_with_span] span
+         (List.nth_opt variants (VariantId.to_int variant_id))
+         "Variant id out of range")
+        .fields
+  | (Struct fields | Union fields), None -> fields
+  | (Enum _ | Struct _ | Union _), _ ->
+      [%craise] span
+        "The variant id should be [Some] if and only if the definition is an \
+         enumeration"
+  | (Opaque | Alias _ | TDeclError _), _ ->
+      raise_type_decl_fields_unknown span crate def
+
+(** Instantiate the type variables in an ADT definition, and return the list of
+    types of the fields for the chosen variant.
+
+    Shadows {!Charon.Substitute.type_decl_get_instantiated_field_types} (see
+    above). *)
+let type_decl_get_instantiated_field_types (span : Meta.span) (crate : crate)
+    (def : type_decl) (opt_variant_id : VariantId.id option)
+    (generics : generic_args) : ty list =
+  let fields = type_decl_get_fields span crate def opt_variant_id in
+  let subst =
+    [%add_loc] make_subst_from_generics (Some span) def.generics generics Self
+  in
+  List.map (fun (f : field) -> ty_substitute subst f.field_ty) fields
+
+(** Same as [type_decl_get_instantiated_field_types], but also erases the
+    regions (including the static region).
+
+    Shadows {!Charon.Substitute.type_decl_get_instantiated_field_etypes}. *)
+let type_decl_get_instantiated_field_etypes (span : Meta.span) (crate : crate)
+    (def : type_decl) (opt_variant_id : VariantId.id option)
+    (generics : generic_args) : ty list =
+  List.map erase_regions
+    (type_decl_get_instantiated_field_types span crate def opt_variant_id
+       generics)
+
+(** Instantiate the type variables in an ADT definition, and return, for every
+    variant, the list of the types of its fields.
+
+    Shadows
+    {!Charon.Substitute.type_decl_get_instantiated_variants_fields_types} (see
+    above). *)
+let type_decl_get_instantiated_variants_fields_types (span : Meta.span)
+    (crate : crate) (def : type_decl) (generics : generic_args) :
+    (VariantId.id option * ty list) list =
+  let variant_ids =
+    match def.kind with
+    | Enum variants -> List.mapi (fun i _ -> Some (VariantId.of_int i)) variants
+    | Struct _ | Union _ -> [ None ]
+    | Opaque | Alias _ | TDeclError _ ->
+        raise_type_decl_fields_unknown span crate def
+  in
+  List.map
+    (fun id ->
+      (id, type_decl_get_instantiated_field_types span crate def id generics))
+    variant_ids
 
 let fresh_regions_with_substs_from_vars (region_vars : region_param list)
     (fresh_region_id : unit -> region_id) : RegionId.id -> RegionId.id =
@@ -230,13 +323,3 @@ let generic_args_of_params_erase_regions (span : Meta.span option)
       generics.trait_refs
   in
   { generics with regions; trait_refs }
-
-let type_decl_get_instantiated_variants_fields_types (span : Meta.span)
-    (def : type_decl) (generics : generic_args) :
-    (VariantId.id option * ty list) list =
-  let subst () =
-    Charon.Substitute.type_decl_get_instantiated_variants_fields_types def
-      generics
-  in
-  if !Config.fail_hard then subst ()
-  else try subst () with Failure _ -> [%craise] span "Unexpected error"

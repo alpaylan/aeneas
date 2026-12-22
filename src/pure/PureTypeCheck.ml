@@ -29,7 +29,7 @@ let get_adt_field_types (span : Meta.span)
           "Could not find the declaration of a type (it may have failed to \
            translate)"
       in
-      type_decl_get_instantiated_fields_types def variant_id generics
+      type_decl_get_instantiated_fields_types span def variant_id generics
   | TBuiltin aty -> (
       (* Builtin type *)
       match aty with

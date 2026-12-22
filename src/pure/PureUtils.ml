@@ -360,29 +360,33 @@ let make_subst_from_generics (params : generic_params) (args : generic_args) :
 (** Retrieve the list of fields for the given variant of a
     {!type:Aeneas.Pure.type_decl}.
 
-    Raises [Invalid_argument] if the arguments are incorrect. *)
-let type_decl_get_fields (def : type_decl)
+    Fails at [span] if the fields are not known (the declaration is opaque) or
+    the variant id doesn't match the kind of the declaration (see
+    {!Substitute.type_decl_get_fields}, its counterpart for LLBC declarations).
+*)
+let type_decl_get_fields (span : Meta.span) (def : type_decl)
     (opt_variant_id : VariantId.id option) : field list =
   match (def.kind, opt_variant_id) with
-  | Enum variants, Some variant_id -> (VariantId.nth variants variant_id).fields
+  | Enum variants, Some variant_id ->
+      ([%unwrap_with_span] span
+         (List.nth_opt variants (VariantId.to_int variant_id))
+         "Variant id out of range")
+        .fields
   | Struct fields, None -> fields
-  | _ ->
-      let opt_variant_id =
-        Print.option_to_string VariantId.to_string opt_variant_id
-      in
-      raise
-        (Invalid_argument
-           ("The variant id should be [Some] if and only if the definition is \
-             an enumeration:\n\
-             - def.name: " ^ def.name ^ "\n- opt_variant_id: " ^ opt_variant_id
-           ))
+  | (Enum _ | Struct _), _ ->
+      [%craise] span
+        ("The variant id should be [Some] if and only if the definition is an \
+          enumeration: " ^ def.name)
+  | Opaque, _ ->
+      [%craise] span
+        ("The fields of the type '" ^ def.name ^ "' are not known: it is opaque")
 
 (** Instantiate the type variables for the chosen variant in an ADT definition,
     and return the list of the types of its fields *)
-let type_decl_get_instantiated_fields_types (def : type_decl)
+let type_decl_get_instantiated_fields_types (span : Meta.span) (def : type_decl)
     (opt_variant_id : VariantId.id option) (generics : generic_args) : ty list =
   let subst = make_subst_from_generics def.generics generics in
-  let fields = type_decl_get_fields def opt_variant_id in
+  let fields = type_decl_get_fields span def opt_variant_id in
   List.map (fun f -> ty_substitute subst f.field_ty) fields
 
 let fun_sig_substitute (subst : subst) (sg : fun_sig) : inst_fun_sig =

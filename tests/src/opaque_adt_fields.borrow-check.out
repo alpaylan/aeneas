@@ -1,0 +1,45 @@
+[[91mError[39m] The fields of the type 'opaque_adt_fields::opaque::Pair' are not known, so a value of this type can't be built, read or matched on: it is opaque (an external type, or one made opaque with Charon's '--opaque'); to use its fields, translate the type from source with Charon's '--include' on its name
+Source: 'tests/src/opaque_adt_fields.rs', lines 28:4-28:14
+Compiler source: llbc/Substitute.ml, line 91
+[[93mWarn[39m ] Could not borrow-check the body of function 'opaque_adt_fields::build_struct because of previous error
+Name pattern: 'opaque_adt_fields::build_struct'
+Definition span: 'tests/src/opaque_adt_fields.rs', lines 27:0-29:1
+Source: 'tests/src/opaque_adt_fields.rs', lines 28:4-28:14
+Compiler source: interp/Interp.ml, line 686
+
+[[91mError[39m] The fields of the type 'opaque_adt_fields::opaque::Choice' are not known, so a value of this type can't be built, read or matched on: it is opaque (an external type, or one made opaque with Charon's '--opaque'); to use its fields, translate the type from source with Charon's '--include' on its name
+Source: 'tests/src/opaque_adt_fields.rs', lines 38:4-38:19
+Compiler source: llbc/Substitute.ml, line 91
+[[93mWarn[39m ] Could not borrow-check the body of function 'opaque_adt_fields::build_enum because of previous error
+Name pattern: 'opaque_adt_fields::build_enum'
+Definition span: 'tests/src/opaque_adt_fields.rs', lines 37:0-39:1
+Source: 'tests/src/opaque_adt_fields.rs', lines 38:4-38:19
+Compiler source: interp/Interp.ml, line 686
+
+[[91mError[39m] The fields of the type 'opaque_adt_fields::opaque::Pair' are not known, so a value of this type can't be built, read or matched on: it is opaque (an external type, or one made opaque with Charon's '--opaque'); to use its fields, translate the type from source with Charon's '--include' on its name
+Source: 'tests/src/opaque_adt_fields.rs', lines 43:4-43:7
+Compiler source: llbc/Substitute.ml, line 91
+[[93mWarn[39m ] Could not borrow-check the body of function 'opaque_adt_fields::read_field because of previous error
+Name pattern: 'opaque_adt_fields::read_field'
+Definition span: 'tests/src/opaque_adt_fields.rs', lines 42:0-44:1
+Source: 'tests/src/opaque_adt_fields.rs', lines 43:4-43:7
+Compiler source: interp/Interp.ml, line 686
+
+[[91mError[39m] The fields of the type 'opaque_adt_fields::opaque::Choice' are not known, so a value of this type can't be built, read or matched on: it is opaque (an external type, or one made opaque with Charon's '--opaque'); to use its fields, translate the type from source with Charon's '--include' on its name
+Source: 'tests/src/opaque_adt_fields.rs', lines 48:4-52:1
+Compiler source: llbc/Substitute.ml, line 91
+[[93mWarn[39m ] Could not borrow-check the body of function 'opaque_adt_fields::match_enum because of previous error
+Name pattern: 'opaque_adt_fields::match_enum'
+Definition span: 'tests/src/opaque_adt_fields.rs', lines 47:0-52:1
+Source: 'tests/src/opaque_adt_fields.rs', lines 48:4-52:1
+Compiler source: interp/Interp.ml, line 686
+
+[[91mError[39m] The fields of the type 'alloc::borrow::Cow' are not known, so a value of this type can't be built, read or matched on: it is opaque (an external type, or one made opaque with Charon's '--opaque'); to use its fields, translate the type from source with Charon's '--include' on its name
+Source: 'tests/src/opaque_adt_fields.rs', lines 57:4-57:23
+Compiler source: llbc/Substitute.ml, line 91
+[[93mWarn[39m ] Could not borrow-check the body of function 'opaque_adt_fields::borrowed_cow because of previous error
+Name pattern: 'opaque_adt_fields::borrowed_cow'
+Definition span: 'tests/src/opaque_adt_fields.rs', lines 56:0-58:1
+Source: 'tests/src/opaque_adt_fields.rs', lines 57:4-57:23
+Compiler source: interp/Interp.ml, line 686
+

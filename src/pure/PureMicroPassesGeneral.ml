@@ -313,7 +313,10 @@ let intro_struct_updates_visitor (ctx : ctx) (def : fun_decl) =
           (* Check that there are as many arguments as there are fields - note
              that the def should have a body (otherwise we couldn't use the
              constructor) *)
-          let fields = TypesUtils.type_decl_get_fields decl None in
+          let fields =
+            Substitute.type_decl_get_fields def.item_meta.span
+              ctx.trans_ctx.crate decl None
+          in
           if List.length fields = List.length args then
             (* Check if the definition is recursive *)
             let is_rec =

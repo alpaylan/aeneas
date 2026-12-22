@@ -1,0 +1,6 @@
+[[92mInfo[39m ] Imported: tests/llbc/mutually_recursive_trait_params.llbc
+[[91mError[39m] Mutually recursive trait declarations are not supported; the following group of mutually recursive traits is going to be extracted but their model will not type-check:
+'mutually_recursive_trait_params::T1', source: 'tests/src/mutually_recursive_trait_params.rs', lines 8:0-8:35
+'mutually_recursive_trait_params::T2', source: 'tests/src/mutually_recursive_trait_params.rs', lines 9:0-9:35
+Compiler source: Translate.ml, line 1221
+

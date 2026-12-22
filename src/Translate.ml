@@ -1329,10 +1329,10 @@ type extract_file_info = {
           of the file *)
 }
 
-let extract_file (config : gen_config) (ctx : gen_ctx) (fi : extract_file_info)
-    : unit =
-  (* Open the file and create the formatter *)
-  let out = open_out fi.filename in
+(** Extract a file to an output channel (see {!extract_file}) *)
+let extract_file_to_channel (config : gen_config) (ctx : gen_ctx)
+    (fi : extract_file_info) (out : out_channel) : unit =
+  (* Create the formatter *)
   let fmt = Format.formatter_of_out_channel out in
   FormatCompat.use_byte_width fmt;
 
@@ -1497,10 +1497,20 @@ let extract_file (config : gen_config) (ctx : gen_ctx) (fi : extract_file_info)
         ^ " errors, including "
         ^ string_of_int (Errors.FileLineMap.cardinal !Errors.unique_errors)
         ^ " unique errors): " ^ fi.filename))
-  else log#linfo (lazy ("Generated: " ^ fi.filename));
+  else log#linfo (lazy ("Generated: " ^ fi.filename))
 
-  (* Flush and close the file *)
-  close_out out
+let extract_file (config : gen_config) (ctx : gen_ctx) (fi : extract_file_info)
+    : unit =
+  let out = open_out fi.filename in
+  match extract_file_to_channel config ctx fi out with
+  | () -> close_out out
+  | exception e ->
+      (* The extraction aborted (for instance because of [-abort-on-error]): we
+         remove the file rather than leave a truncated file *)
+      let backtrace = Printexc.get_raw_backtrace () in
+      close_out_noerr out;
+      Sys.remove fi.filename;
+      Printexc.raise_with_backtrace e backtrace
 
 let extract_translated_crate (filename : string) (dest_dir : string)
     (subdir : string option) (crate : crate) (trans_ctx : trans_ctx)

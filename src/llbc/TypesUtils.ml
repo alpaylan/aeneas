@@ -26,6 +26,19 @@ let mk_tuple_ty (tys : ty list) : ty =
       builtin = Some TTuple;
     }
 
+(** The parameters bind lifetimes only (for instance, the parameters of the
+    generic associated type [type Searcher<'a>]). *)
+let generic_params_has_lifetimes_only (params : generic_params) : bool =
+  params.types = [] && params.const_generics = [] && params.trait_clauses = []
+  && params.trait_type_constraints = []
+
+(** The arguments are lifetimes only (see {!generic_params_has_lifetimes_only}).
+*)
+let generic_args_has_lifetimes_only (generics : generic_args) : bool =
+  generics.types = []
+  && generics.const_generics = []
+  && generics.trait_refs = []
+
 let concat_generic_args (generics1 : generic_args) (generics2 : generic_args) :
     generic_args =
   {

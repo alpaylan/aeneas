@@ -1173,11 +1173,20 @@ let extract_type_decl_struct_body (ctx : extraction_ctx) (fmt : F.formatter)
       (match backend () with
       | Coq | FStar | HOL4 -> F.pp_open_hvbox fmt 0
       | Lean -> F.pp_open_vbox fmt 0);
-      (* Print the fields *)
+      (* Print the fields: they shadow the definitions of the same names (see
+         {!field:ExtractBase.extraction_ctx.shadowing_fields}) *)
+      let field_name (field_id : FieldId.id) : string =
+        ctx_get_field def.item_meta.span (TAdtId def.def_id) field_id ctx
+      in
+      let ctx =
+        {
+          ctx with
+          shadowing_fields =
+            StringSet.of_list (FieldId.mapi (fun id _ -> field_name id) fields);
+        }
+      in
       let print_field (field_id : FieldId.id) (f : field) : unit =
-        let field_name =
-          ctx_get_field def.item_meta.span (TAdtId def.def_id) field_id ctx
-        in
+        let field_name = field_name field_id in
         (* Open a box for the field *)
         F.pp_open_box fmt ctx.indent_incr;
         F.pp_print_string fmt field_name;

@@ -221,23 +221,19 @@ let translate_trait_decl (ctx : Contexts.decls_ctx) (trait_decl : A.trait_decl)
     match_name_find_opt ctx trait_decl.item_meta.name
       (ExtractBuiltin.builtin_trait_decls_map ())
   in
-  if (not (T.AssocTypeId.Map.is_empty types)) && builtin_info = None then
-    (* Most associated types are removed by Charon's `--remove-associated-types`. *)
-    [%warn] span
-      ("Found an associated type in a trait declaration; trait associated \
-        types are usually lifted to become parameters of the trait definition, \
-        but this can fail with mutually-recursive traits as well as GATs. \
-        Aeneas cannot handle such types today, and the generated code will \
-        likely be incorrect." ^ "\nTrait declaration: " ^ name ^ "\nSource: "
-     ^ Errors.span_to_string span
-      ^ Contexts.compute_local_uses_error_message ctx
-          (IdTraitDecl trait_decl.def_id));
+  (* Charon lifts the associated types to parameters of their trait, except the
+     generic associated types and the types of recursive traits, and
+     {!PrePasses.erase_lifetime_gats} turns the generic associated types whose
+     parameters are all lifetimes into associated types without parameters.
+     The associated types are translated to fields of the trait, which the trait
+     implementations define (see {!translate_trait_impl}). *)
   let types =
     List.map
       (fun ((type_id, t) : T.AssocTypeId.id * A.trait_assoc_ty T.binder) ->
         [%cassert] span
           (t.binder_params = TypesUtils.empty_generic_params)
-          "Can not extract trait associated types with parameters";
+          "Generic associated types with type or constant parameters are not \
+           supported";
         let t = t.binder_value in
         [%cassert] span (t.implied_clauses = [])
           "Can not extract trait associated types with implied trait clauses";
@@ -289,7 +285,7 @@ let translate_trait_impl (ctx : Contexts.decls_ctx) (trait_impl : A.trait_impl)
     generics = llbc_generics;
     implied_trait_refs;
     consts;
-    types = _;
+    types;
     methods;
     is_unsafe = _;
     is_negative = _;
@@ -324,8 +320,33 @@ let translate_trait_impl (ctx : Contexts.decls_ctx) (trait_impl : A.trait_impl)
         (const_id, name, translate_global_decl_ref span translate_ty gref))
       (T.AssocConstId.Map.to_list consts)
   in
-  (* We checked that there were no types in the trait declaration already. *)
-  let types = [] in
+  (* The values of the associated types (see {!translate_trait_decl}). The
+     generic code which uses the trait treats them like the values of the type
+     parameters, which don't contain mutable borrows: it has no backward
+     functions for them (see
+     {!InterpStatements.eval_function_call_symbolic_inst}). *)
+  let types =
+    List.map
+      (fun ((type_id, t) : T.AssocTypeId.id * T.trait_assoc_ty_impl T.binder) ->
+        let name =
+          Charon.GAstUtils.get_assoc_type_name ctx.crate
+            trait_impl.impl_trait.id type_id
+        in
+        [%cassert_opt_span] span
+          (t.binder_params = TypesUtils.empty_generic_params)
+          "Generic associated types with type or constant parameters are not \
+           supported";
+        let ty = t.binder_value.value in
+        [%cassert_opt_span] span
+          (not (TypesUtils.ty_has_mut_borrows ctx.type_ctx.type_infos ty))
+          ("The value of the associated type " ^ name
+         ^ " contains mutable borrows, which is not supported: the generic \
+            code which uses the trait treats the values of this type like the \
+            values of the type parameters, which don't contain mutable borrows"
+          );
+        (type_id, name, translate_ty ty))
+      (T.AssocTypeId.Map.to_list types)
+  in
   let methods =
     List.map
       (fun ((method_id, m) : TraitMethodId.id * T.fun_decl_ref T.binder) ->

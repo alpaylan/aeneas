@@ -3237,7 +3237,9 @@ let extract_trait_decl (ctx : extraction_ctx) (fmt : F.formatter)
   (* First, reserve the trait field names (constants, types, methods, parent
      clauses) so that generic parameter names are made fresh w.r.t. them.
      This prevents e.g. a const generic parameter [N] from keeping its name
-     when the trait also has a field named [N]. *)
+     when the trait also has a field named [N]. The fields also shadow the
+     definitions of the same names (see
+     {!field:ExtractBase.extraction_ctx.shadowing_fields}). *)
   let ctx =
     let field_names =
       List.map
@@ -3259,7 +3261,8 @@ let extract_trait_decl (ctx : extraction_ctx) (fmt : F.formatter)
               clause.clause_id ctx)
           decl.parent_clauses
     in
-    ctx_reserve_names field_names ctx
+    let ctx = ctx_reserve_names field_names ctx in
+    { ctx with shadowing_fields = StringSet.of_list field_names }
   in
   let ctx, type_params, cg_params, trait_clauses =
     ctx_add_generic_params decl.item_meta.span decl.item_meta.name Item

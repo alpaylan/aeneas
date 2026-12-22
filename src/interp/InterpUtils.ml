@@ -971,6 +971,35 @@ let initialize_eval_ctx (span : Meta.span option) (ctx : decls_ctx)
     fresh_symbolic_expr_id;
   }
 
+(** Check that a type doesn't contain an associated type of a known trait
+    implementation, such as [<u8 as Pattern>::Searcher].
+
+    Charon replaces these types with their values in the implementations (it
+    normalizes them), but instantiating a signature which uses an associated
+    type of a type parameter ([P::Searcher]) produces such types, that Aeneas
+    doesn't normalize: their values may depend on the lifetimes of the arguments
+    of generic associated types, which the translation erases (see
+    {!PrePasses.erase_lifetime_gats}). *)
+let check_no_impl_trait_types (span : Meta.span option) (ctx : eval_ctx)
+    (ty : ty) : unit =
+  let visitor =
+    object
+      inherit [_] iter_ty as super
+
+      method! visit_TTraitType env tref type_id generics =
+        [%cassert_opt_span] span
+          (not (TypesAnalysis.trait_instance_id_reducible span tref.kind))
+          ("Calling a function whose signature uses an associated type of a \
+            type parameter, instantiated with a type whose trait \
+            implementation is known, is not supported: Aeneas would have to \
+            replace the associated type with its value in the implementation.\n\
+            Type: "
+          ^ Print.EvalCtx.ty_to_string ctx ty);
+        super#visit_TTraitType env tref type_id generics
+    end
+  in
+  visitor#visit_ty () ty
+
 (** Instantiate a function signature, introducing **fresh** abstraction ids and
     region ids. This is mostly used in preparation of function calls (when
     evaluating in symbolic mode). *)
@@ -1063,6 +1092,7 @@ let instantiate_fun_sig (span : Meta.span option) (ctx : eval_ctx)
   let open Substitute in
   let inputs = List.map (st_substitute_visitor#visit_ty subst) inputs in
   let output = st_substitute_visitor#visit_ty subst output in
+  List.iter (check_no_impl_trait_types span ctx) (output :: inputs);
 
   (* Compute the regions hierarchy *)
   let trait_type_constraints, regions_hierarchy =

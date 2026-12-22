@@ -326,6 +326,12 @@ let rec match_types (span : Meta.span) ~(recover : bool) (ctx0 : eval_ctx)
         "Not the same type variables";
       let vid = vid0 in
       TVar vid
+  | TTraitType _, TTraitType _ ->
+      (* Like the type variables, the associated types are rigid, and their
+         values don't contain borrows *)
+      [%cassert_recover] recover span (ty0 = ty1)
+        "Not the same associated types";
+      ty0
   | TScalar lty0, TScalar lty1 ->
       [%cassert_recover] recover span (lty0 = lty1) "Not the same literal types";
       ty0

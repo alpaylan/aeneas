@@ -127,10 +127,26 @@ and translate_trait_ref_kind (span : Meta.span option)
       let inst_id = translate_trait_ref_kind span translate_ty tref in
       ParentClause (inst_id, tref.trait_decl_ref.id, clause_id)
   | ItemClause _ ->
-      (* `ItemClause`s are removed by Charon's `--remove-associated-types`, except for GATs *)
-      [%craise_opt_span] span "Generic Associated Types are not supported yet"
+      (* Charon lifts the clauses of the associated types without parameters,
+         and {!PrePasses.erase_lifetime_gats} turns the generic associated types
+         whose parameters are all lifetimes into associated types without
+         parameters *)
+      [%craise_opt_span] span
+        "The clauses of the generic associated types with type or constant \
+         parameters are not supported"
   | Dyn -> [%craise_opt_span] span "Dynamic trait types are not supported yet"
   | UnknownTrait s -> [%craise_opt_span] span ("Unknown trait found: " ^ s)
+
+(** Check the arguments of an associated type [T::Item<...>]:
+    {!PrePasses.erase_lifetime_gats} turns the generic associated types whose
+    parameters are all lifetimes into associated types without parameters, and
+    the others are not supported. *)
+let check_trait_type_args (span : Meta.span option) (generics : T.generic_args)
+    : unit =
+  [%cassert_opt_span] span
+    (generics = TypesUtils.empty_generic_args)
+    "Generic associated types with type or constant parameters are not \
+     supported"
 
 (** Translate a signature type - TODO: factor out the different translation
     functions
@@ -187,10 +203,8 @@ let rec translate_sty ?(fn_def : (T.ty -> ty) option) (span : Meta.span option)
       let generics = { types = [ ty ]; const_generics = []; trait_refs = [] } in
       TAdt (TBuiltin (TRawPtr mut), generics)
   | TTraitType (trait_ref, type_name, generics) ->
+      check_trait_type_args span generics;
       let trait_ref = translate_strait_ref ?fn_def span trait_ref in
-      [%cassert_opt_span] span
-        (generics = TypesUtils.empty_generic_args)
-        "Unimplemented";
       TTraitType (trait_ref, type_name)
   | TFnDef _ when Option.is_some fn_def -> (Option.get fn_def) ty
   | TFnDef _ | TFnPtr _ ->
@@ -376,9 +390,7 @@ let rec translate_fwd_ty (span : Meta.span option) (decls_ctx : C.decls_ctx)
       let generics = { types = [ ty ]; const_generics = []; trait_refs = [] } in
       TAdt (TBuiltin (TRawPtr mut), generics)
   | TTraitType (trait_ref, type_name, generics) ->
-      [%cassert_opt_span] span
-        (generics = TypesUtils.empty_generic_args)
-        "Unimplemented";
+      check_trait_type_args span generics;
       let trait_ref = translate_fwd_trait_ref span decls_ctx trait_ref in
       TTraitType (trait_ref, type_name)
   | TFnDef { binder_regions; binder_value = { kind; generics }; _ } -> (
@@ -519,9 +531,7 @@ and compute_back_ty_num_levels (span : Meta.span option)
     | TTraitType (trait_ref, _, generics) ->
         [%sanity_check_opt_span] span
           (TypesUtils.trait_ref_kind_is_local_clause_or_builtin trait_ref.kind);
-        [%cassert_opt_span] span
-          (generics = TypesUtils.empty_generic_args)
-          "Unimplemented";
+        check_trait_type_args span generics;
         save_count outer_regions
     | TFnDef _ when is_region_free_fn_def decls_ctx ty ->
         save_count outer_regions
@@ -656,9 +666,7 @@ and translate_back_ty_aux (span : Meta.span option) (decls_ctx : C.decls_ctx)
     | TTraitType (trait_ref, _, generics) ->
         [%sanity_check_opt_span] span
           (TypesUtils.trait_ref_kind_is_local_clause_or_builtin trait_ref.kind);
-        [%cassert_opt_span] span
-          (generics = TypesUtils.empty_generic_args)
-          "Unimplemented";
+        check_trait_type_args span generics;
         stop outer_regions ty
     | TFnDef _ when is_region_free_fn_def decls_ctx ty -> stop outer_regions ty
     | TFnDef _ | TFnPtr _ ->
@@ -1088,7 +1096,11 @@ and translate_trait_method_sig (decls_ctx : C.decls_ctx)
       (generic_args_of_params trait_generics)
       (bound_generic_args_of_params method_generics)
   in
-  let subst = make_subst_from_generics flat_sig.generics generics in
+  (* The signature may refer to the trait itself (for instance to its
+     associated types: [Self::Item]), which stays [Self] *)
+  let subst =
+    make_subst_from_generics_for_trait flat_sig.generics Self generics
+  in
   let inputs = List.map (ty_substitute subst) flat_sig.inputs in
   let output = ty_substitute subst flat_sig.output in
 

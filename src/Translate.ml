@@ -1604,6 +1604,10 @@ let extract_translated_crate (filename : string) (dest_dir : string)
       extracted_opaque;
       captured_lean_prelude_types = Collections.StringSet.empty;
       captured_lean_builtin_names = Collections.StringSet.empty;
+      (* We use the raw crate name for the namespace, unless the user has
+         provided one *)
+      namespace = Option.value !Config.namespace ~default:crate.name;
+      shadowing_fields = Collections.StringSet.empty;
     }
   in
   (* Initialize EmitJson. *)
@@ -1794,16 +1798,7 @@ let extract_translated_crate (filename : string) (dest_dir : string)
             StringUtils.lowercase_first_letter crate_name
           else crate_name
         in
-        (* We use the raw crate name for the namespaces, unless the user
-           has provided one *)
-        let namespace =
-          match !Config.namespace with
-          | Some namespace -> namespace
-          | None -> (
-              match Config.backend () with
-              | FStar | Coq | HOL4 -> crate.name
-              | Lean -> crate.name)
-        in
+        let namespace = ctx.namespace in
         let full_dest_dir =
           match subdir with
           | None -> dest_dir

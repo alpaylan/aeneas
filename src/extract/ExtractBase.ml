@@ -631,10 +631,21 @@ type extraction_ctx = {
           [_root_.Bool], [_root_.Char]: see
           {!ctx_compute_captured_lean_prelude_types}. *)
   captured_lean_builtin_names : StringSet.t;
-      (** For Lean: the names of the builtin types and variants ([Result],
-          [ok], [panic], ...) which a definition of the crate may capture, and
-          that we thus print qualified ([Aeneas.Std.Result], ...): see
+      (** For Lean: the names of the builtin types and variants ([Result], [ok],
+          [panic], ...) which a definition of the crate may capture, and that we
+          thus print qualified ([Aeneas.Std.Result], ...): see
           {!ctx_compute_captured_lean_prelude_types}. *)
+  namespace : string;  (** The namespace of the definitions of the crate *)
+  shadowing_fields : StringSet.t;
+      (** For Lean: the names of the fields of the structure being declared. In
+          the declaration of a structure, a field shadows the definitions of the
+          same name in the types of the following fields, for instance:
+          {[
+            structure Pattern (Self : Type) where
+              Searcher : Type
+              SearcherInst : _root_.ns.Searcher Searcher
+          ]}
+          We print these definitions with their full names (see {!ctx_get}). *)
 }
 
 let extraction_ctx_to_fmt_env (ctx : extraction_ctx) : PrintPure.fmt_env =
@@ -829,6 +840,69 @@ let lean_builtin_qualified_name (id : id) (name : string) : string option =
         Some ("Aeneas.Std.ControlFlow." ^ name)
     | _ -> None
 
+(** Is [id] the name of a definition of the crate (not a builtin one), or of one
+    of its constructors, fields, methods, ...? *)
+let is_crate_definition (ctx : extraction_ctx) (id : id) : bool =
+  let ty (id : type_id) =
+    match id with
+    | TAdtId id -> (
+        match TypeDeclId.Map.find_opt id ctx.trans_types with
+        | Some d -> d.builtin_info = None
+        | None -> false)
+    | _ -> false
+  in
+  let trait_decl id =
+    match TraitDeclId.Map.find_opt id ctx.trans_trait_decls with
+    | Some d -> d.builtin_info = None
+    | None -> false
+  in
+  match id with
+  | TypeId t | StructId t | VariantId (t, _) | FieldId (t, _) -> ty t
+  | FunId (FromLlbc (FunId id, _)) -> (
+      match A.FunDeclId.Map.find_opt id ctx.trans_funs with
+      | Some d -> d.f.builtin_info = None
+      | None -> false)
+  | GlobalId id | GlobalPureValueId id -> (
+      match GlobalDeclId.Map.find_opt id ctx.trans_globals with
+      | Some d -> d.builtin_info = None
+      | None -> false)
+  | TraitDeclId id
+  | TraitDeclConstructorId id
+  | TraitMethodId (id, _)
+  | TraitTypeId (id, _)
+  | TraitConstId (id, _)
+  | TraitParentClauseId (id, _) -> trait_decl id
+  | TraitImplId id -> (
+      match TraitImplId.Map.find_opt id ctx.trans_trait_impls with
+      | Some d -> d.builtin_info = None
+      | None -> false)
+  | _ -> false
+
+(** For Lean: is [name] the name of a definition of the crate which a field of
+    the structure being declared shadows (see
+    {!field:extraction_ctx.shadowing_fields})? *)
+let is_shadowed_definition (ctx : extraction_ctx) (id : id) (name : string) :
+    bool =
+  let is_definition =
+    match id with
+    | GlobalId _
+    | GlobalPureValueId _
+    | FunId _
+    | TypeId _
+    | StructId _
+    | VariantId _
+    | TraitDeclId _
+    | TraitDeclConstructorId _
+    | TraitImplId _ -> true
+    | _ -> false
+  in
+  backend () = Lean
+  && is_definition
+  && (match String.split_on_char '.' name with
+     | first :: _ -> StringSet.mem first ctx.shadowing_fields
+     | [] -> false)
+  && is_crate_definition ctx id
+
 (** Retrieve a name from the names maps, unescaped. Use {!ctx_get} instead if
     you want to print the string into a Lean file. *)
 let ctx_get_raw (span : Meta.span option) (id : id) (ctx : extraction_ctx) :
@@ -843,7 +917,10 @@ let ctx_get ?(qualified : bool = false) (span : Meta.span option) (id : id)
   let name = ctx_get_raw span id ctx in
   match lean_builtin_qualified_name id name with
   | Some full when StringSet.mem name ctx.captured_lean_builtin_names -> full
-  | _ -> escape_name ~qualified name
+  | _ ->
+      if (not qualified) && is_shadowed_definition ctx id name then
+        "_root_." ^ escape_name ~qualified:true (ctx.namespace ^ "." ^ name)
+      else escape_name ~qualified name
 
 let ctx_get_global (span : Meta.span) (id : A.GlobalDeclId.id)
     (ctx : extraction_ctx) : string =
@@ -1266,44 +1343,6 @@ let builtin_variants () : (builtin_ty * VariantId.id * string) list =
     the body of [core.result.Result.ok] (extracted with [-no-builtin]), [Result]
     is [core.result.Result] and [ok] is [core.result.Result.ok]. We print them
     with their full names ({!lean_builtin_qualified_name}). *)
-(** Is [id] the name of a definition of the crate (not a builtin one), or of
-    one of its constructors, fields, methods, ...? *)
-let is_crate_definition (ctx : extraction_ctx) (id : id) : bool =
-  let ty (id : type_id) =
-    match id with
-    | TAdtId id -> (
-        match TypeDeclId.Map.find_opt id ctx.trans_types with
-        | Some d -> d.builtin_info = None
-        | None -> false)
-    | _ -> false
-  in
-  let trait_decl id =
-    match TraitDeclId.Map.find_opt id ctx.trans_trait_decls with
-    | Some d -> d.builtin_info = None
-    | None -> false
-  in
-  match id with
-  | TypeId t | StructId t | VariantId (t, _) | FieldId (t, _) -> ty t
-  | FunId (FromLlbc (FunId id, _)) -> (
-      match A.FunDeclId.Map.find_opt id ctx.trans_funs with
-      | Some d -> d.f.builtin_info = None
-      | None -> false)
-  | GlobalId id | GlobalPureValueId id -> (
-      match GlobalDeclId.Map.find_opt id ctx.trans_globals with
-      | Some d -> d.builtin_info = None
-      | None -> false)
-  | TraitDeclId id
-  | TraitDeclConstructorId id
-  | TraitMethodId (id, _)
-  | TraitTypeId (id, _)
-  | TraitConstId (id, _)
-  | TraitParentClauseId (id, _) -> trait_decl id
-  | TraitImplId id -> (
-      match TraitImplId.Map.find_opt id ctx.trans_trait_impls with
-      | Some d -> d.builtin_info = None
-      | None -> false)
-  | _ -> false
-
 let ctx_compute_captured_lean_prelude_types (ctx : extraction_ctx) :
     extraction_ctx =
   let prelude_types = [ bool_name (); char_name (); unit_name () ] in
@@ -1353,7 +1392,9 @@ let assert_functions () : (pure_builtin_fun_id * string) list =
   let with_error = if backend () = Lean then "massert_with" else "massert" in
   List.map
     (fun (e : LlbcAst.assert_error) ->
-      let name = if e = LlbcAst.AssertionFailure then "massert" else with_error in
+      let name =
+        if e = LlbcAst.AssertionFailure then "massert" else with_error
+      in
       (Assert e, name))
     LlbcAst.all_assert_errors
 

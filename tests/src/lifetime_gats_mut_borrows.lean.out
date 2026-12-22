@@ -1,0 +1,5 @@
+[[92mInfo[39m ] Imported: tests/llbc/lifetime_gats_mut_borrows.llbc
+[[91mError[39m] The value of the associated type Item contains mutable borrows, which is not supported: the generic code which uses the trait treats the values of this type like the values of the type parameters, which don't contain mutable borrows
+Source: 'tests/src/lifetime_gats_mut_borrows.rs', lines 21:0-26:1
+Compiler source: symbolic/SymbolicToPure.ml, line 340
+

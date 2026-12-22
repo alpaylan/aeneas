@@ -1,0 +1,6 @@
+[[92mInfo[39m ] Imported: tests/llbc/lifetime_gats_known_impl.llbc
+[[91mError[39m] Calling a function whose signature uses an associated type of a type parameter, instantiated with a type whose trait implementation is known, is not supported: Aeneas would have to replace the associated type with its value in the implementation.
+Type: lifetime_gats_known_impl::{impl lifetime_gats_known_impl::Pattern for u8}::Searcher
+Source: 'tests/src/lifetime_gats_known_impl.rs', lines 54:4-54:27
+Compiler source: interp/InterpUtils.ml, line 990
+

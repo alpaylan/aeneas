@@ -3823,6 +3823,198 @@ let erase_pattern_types (crate : crate) : crate =
   in
   visitor#visit_crate () crate
 
+(** The generic associated types of a trait which {!erase_lifetime_gats} turns
+    into associated types without parameters, with the id of the parent clause
+    which each of their clauses becomes. *)
+type erased_gats = TraitClauseId.id TraitClauseId.Map.t AssocTypeId.Map.t
+
+(** Turn the generic associated types whose parameters are all lifetimes into
+    associated types without parameters.
+
+    Charon lifts the associated types to parameters of their trait, but not the
+    generic associated types, such as:
+    {[
+      trait Pattern {
+        type Searcher<'a>: Searcher<'a>;
+      }
+    ]}
+
+    The translation erases the lifetimes: [Self::Searcher<'a>] is translated to
+    the same type for every lifetime ['a], a field [Searcher] of the trait, and
+    the trait [Searcher<'a>] to the trait [Searcher]. When the parameters of a
+    generic associated type are all lifetimes, we can thus erase them here,
+    which turns it into an associated type without parameters:
+    - its parameters are removed, and the lifetimes they bind are erased, in the
+      trait declaration and in the trait implementations;
+    - its clauses become parent clauses of the trait, as Charon does for the
+      associated types without parameters (Charon keeps the clauses which
+      mention the parameters of the type on the type): they are appended to the
+      parent clauses of the trait, and the trait references which prove them to
+      the parent trait references of the implementations, in the same order (the
+      builtin implementations have no generic associated types, which Charon
+      assumes as well);
+    - its arguments are removed from the types which refer to it
+      ([Self::Searcher<'a>] becomes [Self::Searcher]), and the references to its
+      clauses ([ItemClause]) become references to the parent clauses
+      ([ParentClause]).
+
+    The lifetimes of the arguments are irrelevant to the borrow checking: like
+    the values of the type parameters, the values of the associated types don't
+    contain mutable borrows (see {!SymbolicToPure.translate_trait_impl}). The
+    generic associated types with type or constant parameters are left
+    unchanged: the translation rejects them. *)
+let erase_lifetime_gats (crate : crate) : crate =
+  let is_lifetime_gat (params : generic_params) : bool =
+    params.regions <> [] && generic_params_has_lifetimes_only params
+  in
+  (* Removes the binder of an associated type, erasing the lifetimes it binds *)
+  let erase_binder =
+    Substitute.subst_remove_binder_zero
+      { Substitute.error_sb_subst with r_sb_subst = (fun _ -> RErased) }
+  in
+  let subst = Substitute.st_substitute_visitor in
+  let erase_trait_decl (decl : trait_decl) : trait_decl * erased_gats =
+    let erase (parents, types, erased) (type_id, (ty : trait_assoc_ty binder)) =
+      if not (is_lifetime_gat ty.binder_params) then (parents, types, erased)
+      else
+        let { name; attr_info; default; implied_clauses } : trait_assoc_ty =
+          ty.binder_value
+        in
+        let num_parents = List.length parents in
+        let ids =
+          List.mapi
+            (fun i (clause : trait_param) ->
+              (clause.clause_id, TraitClauseId.of_int (num_parents + i)))
+            implied_clauses
+        in
+        let clauses =
+          List.map2
+            (fun clause (_, clause_id) ->
+              { (subst#visit_trait_param erase_binder clause) with clause_id })
+            implied_clauses ids
+        in
+        let default =
+          Option.map (subst#visit_trait_assoc_ty_impl erase_binder) default
+        in
+        let ty : trait_assoc_ty binder =
+          {
+            binder_params = empty_generic_params;
+            binder_value = { name; attr_info; default; implied_clauses = [] };
+          }
+        in
+        ( parents @ clauses,
+          AssocTypeId.Map.add type_id ty types,
+          AssocTypeId.Map.add type_id (TraitClauseId.Map.of_list ids) erased )
+    in
+    let implied_clauses, types, erased =
+      List.fold_left erase
+        (decl.implied_clauses, decl.types, AssocTypeId.Map.empty)
+        (AssocTypeId.Map.bindings decl.types)
+    in
+    ({ decl with implied_clauses; types }, erased)
+  in
+  let erased_decls = TraitDeclId.Map.map erase_trait_decl crate.trait_decls in
+  let trait_decls = TraitDeclId.Map.map fst erased_decls in
+  let erased : erased_gats TraitDeclId.Map.t =
+    TraitDeclId.Map.filter_map
+      (fun _ (_, erased) ->
+        if AssocTypeId.Map.is_empty erased then None else Some erased)
+      erased_decls
+  in
+  (* Returns [None] if the implementation doesn't match its trait: we can't
+     update it, and we remove it (with an error) *)
+  let erase_trait_impl (impl : trait_impl) : trait_impl option =
+    match TraitDeclId.Map.find_opt impl.impl_trait.id erased with
+    | None -> Some impl
+    | Some erased ->
+        let span = impl.item_meta.span in
+        let decl =
+          [%silent_unwrap] span
+            (TraitDeclId.Map.find_opt impl.impl_trait.id crate.trait_decls)
+        in
+        if
+          List.length impl.implied_trait_refs
+          <> List.length decl.implied_clauses
+          || not
+               (AssocTypeId.Map.for_all
+                  (fun type_id _ -> AssocTypeId.Map.mem type_id impl.types)
+                  erased)
+        then (
+          [%save_error] span
+            "Ignoring this trait implementation: its parent trait references \
+             or its associated types don't match its trait";
+          None)
+        else
+          let erase (parent_refs, types) (type_id, _) =
+            let ty : trait_assoc_ty_impl binder =
+              [%silent_unwrap] span (AssocTypeId.Map.find_opt type_id types)
+            in
+            let { value; implied_trait_refs } : trait_assoc_ty_impl =
+              subst#visit_trait_assoc_ty_impl erase_binder ty.binder_value
+            in
+            let ty : trait_assoc_ty_impl binder =
+              {
+                binder_params = empty_generic_params;
+                binder_value = { value; implied_trait_refs = [] };
+              }
+            in
+            ( parent_refs @ implied_trait_refs,
+              AssocTypeId.Map.add type_id ty types )
+          in
+          let implied_trait_refs, types =
+            List.fold_left erase
+              (impl.implied_trait_refs, impl.types)
+              (AssocTypeId.Map.bindings erased)
+          in
+          Some { impl with implied_trait_refs; types }
+  in
+  let crate =
+    {
+      crate with
+      trait_decls;
+      trait_impls =
+        TraitImplId.Map.filter_map
+          (fun _ impl -> erase_trait_impl impl)
+          crate.trait_impls;
+    }
+  in
+  (* Update the references to the types and to their clauses *)
+  let find_erased (trait_id : TraitDeclId.id) (type_id : AssocTypeId.id) :
+      TraitClauseId.id TraitClauseId.Map.t option =
+    Option.bind
+      (TraitDeclId.Map.find_opt trait_id erased)
+      (AssocTypeId.Map.find_opt type_id)
+  in
+  let visitor =
+    object
+      inherit [_] map_crate as super
+
+      method! visit_ty env ty =
+        match super#visit_ty env ty with
+        | TTraitType (tref, type_id, generics)
+          when Option.is_some (find_erased tref.trait_decl_ref.id type_id) ->
+            [%sanity_check_opt_span] None
+              (generic_args_has_lifetimes_only generics);
+            TTraitType (tref, type_id, empty_generic_args)
+        | ty -> ty
+
+      method! visit_trait_ref env tref =
+        let tref = super#visit_trait_ref env tref in
+        match tref.kind with
+        | ItemClause (parent, type_id, _, clause_id, clause_args) -> (
+            match
+              Option.bind
+                (find_erased parent.trait_decl_ref.id type_id)
+                (TraitClauseId.Map.find_opt clause_id)
+            with
+            | Some id ->
+                { tref with kind = ParentClause (parent, id, clause_args) }
+            | None -> tref)
+        | _ -> tref
+    end
+  in
+  visitor#visit_crate () crate
+
 let apply_passes (crate : crate) : crate =
   (* Passes that apply to the whole crate *)
   let crate = erase_pattern_types crate in
@@ -3831,6 +4023,7 @@ let apply_passes (crate : crate) : crate =
   in
   let crate = update_array_default crate in
   let crate = anon_consts_to_calls crate in
+  let crate = erase_lifetime_gats crate in
   (* [core::option::Option], which [update_loops] may need *)
   let option_decl = mk_option_decl crate in
   (* Passes that apply to individual function bodies *)

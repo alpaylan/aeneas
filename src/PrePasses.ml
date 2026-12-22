@@ -388,8 +388,6 @@ let update_array_default (crate : crate) : crate =
     in
     visitor#visit_crate None crate
 
-exception FoundStatement of statement
-
 (** Expand the three-way comparison [dst := a cmp b] (MIR's [BinOp::Cmp], used
     by [Ord::cmp] on the primitive types) into the comparisons it is defined by:
 
@@ -504,6 +502,242 @@ let expand_three_way_compare (crate : crate) (f : fun_decl) : fun_decl =
         { f with body = StructuredBody { body with body = body_body; locals } }
   | _ -> f
 
+(** {1 Exit lines}
+
+    The {i exit line} of a point of a function body is the code which runs from
+    this point until the function returns or panics, when this code is a
+    sequence of statements which contains no loop and no jump: it ends with the
+    [return] (or the panic), and the jumps out of blocks which lead to it
+    ([break]s, the ends of the branches of a [switch]) are left out. We can copy
+    an exit line to another point of the body, in particular into a loop,
+    without changing its meaning. *)
+
+(** The context of a block. *)
+type block_context = {
+  at_end : statement list option;  (** The exit line of the end of the block *)
+  at_breaks : statement list option list;
+      (** The exit line of [break i], for each loop [i] around the block (from
+          the innermost one) *)
+  returning : bool;
+      (** Whether the returned value [_0] was written before the block. Rust
+          writes [_0] on the way to a [return] only, and Charon reconstructs a
+          [return v] from a loop as [_0 := v] followed by jumps to a [return]
+          after the loop: the jumps of a block after which [_0] was written are
+          returns. *)
+}
+
+(** The context of the body of a function. *)
+let body_context : block_context =
+  { at_end = None; at_breaks = []; returning = false }
+
+(** Whether a statement contains a loop, a jump or a [return]: an exit line
+    containing it would change meaning when moved. *)
+let has_jumps (st : statement) : bool =
+  let visitor =
+    object
+      inherit [_] iter_statement as super
+
+      method! visit_statement env st =
+        match st.kind with
+        | Loop _ | Break _ | Continue _ | Return -> raise Found
+        | _ -> super#visit_statement env st
+    end
+  in
+  try
+    visitor#visit_statement () st;
+    false
+  with Found -> true
+
+(** Whether a statement writes the returned value [_0]. *)
+let writes_return_value (st : statement) : bool =
+  let is_return_value (p : place) = p.kind = PlaceLocal LocalId.zero in
+  match st.kind with
+  | Assign (p, _) | Call (_, p, _) -> is_return_value p
+  | _ -> false
+
+(** The exit line of the statements [stl] in a block of context [k]. *)
+let rec exit_line (k : block_context) (stl : statement list) :
+    statement list option =
+  match stl with
+  | [] -> k.at_end
+  | st :: stl -> (
+      match st.kind with
+      | Return | Panic _ | UnwindTerminate _ | UndefinedBehavior -> Some [ st ]
+      | Break i -> Option.join (List.nth_opt k.at_breaks i)
+      | Continue _ | Loop _ -> None
+      | _ ->
+          if has_jumps st then None
+          else Option.map (fun line -> st :: line) (exit_line k stl))
+
+(** A visitor which rewrites the statements of the blocks in their context.
+
+    The blocks are rewritten from their last statement: [rewrite k st after]
+    rewrites the statement [st] in the context [k] (whose [returning] is that of
+    the point before [st]), where [after] are the statements which follow [st]
+    in the block, already rewritten, and the blocks inside [st] were already
+    rewritten. *)
+class virtual map_in_context =
+  object (self)
+    inherit [_] map_statement_base as super
+
+    method virtual rewrite
+        : block_context -> statement -> statement list -> statement list
+
+    method! visit_block (k : block_context) (b : block) : block =
+      let rec update (returning : bool) (stl : statement list) : statement list
+          =
+        match stl with
+        | [] -> []
+        | st :: after ->
+            let after = update (returning || writes_return_value st) after in
+            let k = { k with returning } in
+            let inner_k =
+              match st.kind with
+              | Loop _ ->
+                  (* The end of a loop body continues the loop *)
+                  {
+                    k with
+                    at_end = None;
+                    at_breaks = exit_line k after :: k.at_breaks;
+                  }
+              | Switch _ -> { k with at_end = exit_line k after }
+              (* The blocks of the other statements are unwinding paths *)
+              | _ -> { k with at_end = None }
+            in
+            self#rewrite k (super#visit_statement inner_k st) after
+      in
+      { b with statements = update k.returning b.statements }
+  end
+
+(** The first statement of a loop body at its own level (not in its inner loops)
+    which satisfies [p]. *)
+let find_at_loop_level (p : statement -> bool) (b : block) : statement option =
+  let exception Found_statement of statement in
+  let visitor =
+    object
+      inherit [_] iter_statement as super
+      method! visit_Loop _ _ = ()
+
+      method! visit_statement env st =
+        if p st then raise (Found_statement st)
+        else super#visit_statement env st
+    end
+  in
+  try
+    visitor#visit_block () b;
+    None
+  with Found_statement st -> Some st
+
+let exists_at_loop_level (p : statement -> bool) (b : block) : bool =
+  Option.is_some (find_at_loop_level p b)
+
+(** Map the statements of a loop body at its own level (not in its inner loops).
+*)
+let map_loop_level (g : statement -> statement list) (b : block) : block =
+  let visitor =
+    object (self)
+      inherit [_] map_statement_base
+      method! visit_Loop _ loop = Loop loop
+
+      method! visit_block env b =
+        {
+          b with
+          statements =
+            List.concat_map
+              (fun st -> g (self#visit_statement env st))
+              b.statements;
+        }
+    end
+  in
+  visitor#visit_block () b
+
+(** Whether a loop body contains jumps out of an outer loop (which
+    {!eliminate_outer_jumps} replaces by breaks and a dispatch after the loop).
+*)
+let has_outer_jumps (body : block) : bool =
+  let visitor =
+    object
+      inherit [_] iter_statement as super
+
+      (* [depth]: the number of loops between the loop body and the statement *)
+      method! visit_Loop depth b = super#visit_Loop (depth + 1) b
+      method! visit_Break depth i = if i > depth then raise Found
+      method! visit_Continue depth i = if i > depth then raise Found
+    end
+  in
+  try
+    visitor#visit_block 0 body;
+    false
+  with Found -> true
+
+(** Make the jumps which Charon reconstructs from the [return]s in loops
+    [return]s again, where the jump would make the returned value undefined.
+
+    Charon reconstructs a [return v] from a loop as [_0 := v] followed by a jump
+    to a [return] after the loop. The returned value [_0] is then carried out of
+    the loops, which the interpreter supports when the exits of a loop all write
+    [_0], or none does: the join at the exit of the loop makes [_0] undefined
+    otherwise. We replace the following jumps after which [_0] was written by
+    their exit line, which ends with the [return] (and which {!update_loops}
+    moves out of the loops):
+    - the jumps out of an outer loop ([break i] with [i >= 1]):
+      {!eliminate_outer_jumps} makes them exits of the inner loop, which join
+      the other exits of the inner loop;
+    - the breaks of a loop which has jumps out of an outer loop: they join the
+      exits of these jumps. *)
+let restore_returns (_ : crate) (f : fun_decl) : fun_decl =
+  match f.body with
+  | StructuredBody body ->
+      (* Replace the breaks of a loop body after which [_0] was written by
+         [line] ([returning]: whether [_0] was written before the loop) *)
+      let replace_breaks (returning : bool) (line : statement list)
+          (body : block) : block =
+        let visitor =
+          object (self)
+            inherit [_] map_statement_base
+            method! visit_Loop _ loop = Loop loop
+
+            method! visit_block returning b =
+              let rec update returning (stl : statement list) =
+                match stl with
+                | [] -> []
+                | st :: stl ->
+                    let st' =
+                      match st.kind with
+                      | Break 0 when returning -> line
+                      | _ -> [ self#visit_statement returning st ]
+                    in
+                    st' @ update (returning || writes_return_value st) stl
+              in
+              { b with statements = update returning b.statements }
+          end
+        in
+        visitor#visit_block returning body
+      in
+      let visitor =
+        object
+          inherit map_in_context
+
+          method rewrite k st after =
+            match st.kind with
+            | Break i when i >= 1 && k.returning -> (
+                match exit_line k [ st ] with
+                (* The statements after the jump are dead *)
+                | Some line -> line
+                | None -> st :: after)
+            | Loop body when has_outer_jumps body -> (
+                match exit_line k after with
+                | Some line ->
+                    let body = replace_breaks k.returning line body in
+                    { st with kind = Loop body } :: after
+                | None -> st :: after)
+            | _ -> st :: after
+        end
+      in
+      let body_body = visitor#visit_block body_context body.body in
+      { f with body = StructuredBody { body with body = body_body } }
+  | _ -> f
+
 (** Eliminate the jumps that leave more than the innermost loop.
 
     The rest of the translation (in particular {!update_loops} and the loop
@@ -511,9 +745,10 @@ let expand_three_way_compare (crate : crate) (f : fun_decl) : fun_decl =
     pass rewrites [break i] and [continue i] with [i >= 1] (Rust's
     [break 'outer] and [continue 'outer]).
 
-    A [return] from a nested loop is not handled: the return value would have to
-    be carried out of the inner loop, and the join at the loop exit makes it
-    undefined on the paths that do not return.
+    The jumps which Charon reconstructs from a [return] were replaced by this
+    [return] before ({!restore_returns}): the returned value would be carried
+    out of the inner loop, and the join at the loop exit would make it undefined
+    on the paths that do not return.
 
     For each loop that contains such jumps (outside of its own inner loops), we
     introduce a fresh local [exit : u32], initialized to [0] before the loop.
@@ -533,6 +768,12 @@ let expand_three_way_compare (crate : crate) (f : fun_decl) : fun_decl =
                                       ...
                                     }
     ]}
+    When the loop has no breaks of its own (its other exits are returns), no
+    path goes on after the loop: the last jump is the fallback of the switch (or
+    replaces it, if it is the only one). The switch would otherwise have a path
+    after the loop which no execution takes, but on which the values that the
+    code after the loop reads (the returned value, for instance) are undefined.
+
     The loops are processed from the innermost one: a [break i] becomes a
     [break (i - 1)] after its loop, which is in turn eliminated if [i - 1 >= 1].
     The functions without such jumps are not modified. *)
@@ -651,49 +892,51 @@ let eliminate_outer_jumps (_ : crate) (f : fun_decl) : fun_decl =
       in
       (* A loop statement whose inner loops were processed. *)
       let process_loop (st : statement) (body : block) : statement list =
-        let has_escapes =
-          let visitor =
-            object
-              inherit [_] iter_statement as super
-              method! visit_Loop _ _ = ()
-
-              method! visit_statement env st =
-                if escapes st.kind then raise Found
-                else super#visit_statement env st
-            end
-          in
-          try
-            visitor#visit_block () body;
-            false
-          with Found -> true
-        in
-        if not has_escapes then [ { st with kind = Loop body } ]
+        if not (exists_at_loop_level (fun st -> escapes st.kind) body) then
+          [ { st with kind = Loop body } ]
         else
+          (* Whether the loop exits by its own breaks, besides the escaping
+             jumps (and the returns) *)
+          let has_breaks =
+            exists_at_loop_level (fun st -> st.kind = Break 0) body
+          in
           let exit = fresh_exit_local () in
           let body, jumps = rewrite_body exit body in
           let span = st.span in
           let init =
             mk_st span (Assign (exit, Use (Constant (code_const 0), NoRetag)))
           in
-          let branches =
-            List.map (fun (_, e) -> mk_block span (lift_epilogue e)) jumps
-            @ [ mk_block span [ mk_st span Nop ] ]
+          let jump_block (epilogue : statement list) : block =
+            mk_block span (lift_epilogue epilogue)
           in
-          let dispatch : switch_data =
-            {
-              scrutinee = SwitchValue (Move exit);
-              branches =
-                List.mapi
-                  (fun i (c, _) -> (code_const c, BranchId.of_int i))
-                  jumps;
-              fallback = Some (BranchId.of_int (List.length jumps));
-            }
+          let switch (cases : (int * statement list) list) (fallback : block) :
+              statement list =
+            let dispatch : switch_data =
+              {
+                scrutinee = SwitchValue (Move exit);
+                branches =
+                  List.mapi
+                    (fun i (c, _) -> (code_const c, BranchId.of_int i))
+                    cases;
+                fallback = Some (BranchId.of_int (List.length cases));
+              }
+            in
+            let branches = List.map (fun (_, e) -> jump_block e) cases in
+            [ mk_st span (Switch (dispatch, branches @ [ fallback ])) ]
           in
-          [
-            init;
-            { st with kind = Loop body };
-            mk_st span (Switch (dispatch, branches));
-          ]
+          (* The paths which leave the loop by its own breaks go on after the
+             loop. Without such breaks, the last jump is the fallback of the
+             dispatch: no path goes on after the loop. *)
+          let dispatch =
+            if has_breaks then switch jumps (mk_block span [ mk_st span Nop ])
+            else
+              match List.rev jumps with
+              | [] -> [%internal_error] span
+              | [ (_, e) ] -> lift_epilogue e
+              | (_, e) :: rev_jumps ->
+                  switch (List.rev rev_jumps) (jump_block e)
+          in
+          [ init; { st with kind = Loop body } ] @ dispatch
       in
       let visitor =
         object (self)
@@ -928,292 +1171,395 @@ let fuse_discriminant_switches (_ : crate) (f : fun_decl) : fun_decl =
       { f with body = StructuredBody { body with body = body_body } }
   | _ -> f
 
-(** Check that loops:
-    - do not contain early returns
-    - do not continue/break to outer loops
+(** The declaration of [core::option::Option], for the passes which introduce
+    locals of type [Option<T>] ({!update_loops}). *)
+type option_decl = {
+  get : Meta.span -> type_decl;
+      (** The declaration (the span is that of the function which needs it) *)
+  add_to_crate : crate -> crate;
+      (** If [get] was called, add the declaration to the declarations to
+          translate: Charon keeps the declaration of [Option] in the crate even
+          when the crate doesn't use it, but doesn't list it among the
+          declarations to translate then. *)
+}
 
-    We also attempt to update the loops so that they have the proper shape (for
-    instance, if a loop has returns but no breaks, we replace the returns with
-    breaks, and move the returns after the loop).
+let mk_option_decl (crate : crate) : option_decl =
+  let is_option (d : type_decl) =
+    d.item_meta.lang_item = Some RustcLangItemOption
+  in
+  let decl = List.find_opt is_option (TypeDeclId.Map.values crate.type_decls) in
+  let used = ref false in
+  let get span =
+    let d =
+      [%unwrap_with_span] span decl
+        "The crate doesn't contain the declaration of [core::option::Option], \
+         which is needed to move the returns out of the loops"
+    in
+    used := true;
+    d
+  in
+  let add_to_crate (crate : crate) =
+    match decl with
+    | Some d when !used ->
+        let declarations = [%silent_unwrap_opt_span] None crate.declarations in
+        let is_declared =
+          List.exists
+            (fun (g : declaration_group) ->
+              match g with
+              | TypeGroup g ->
+                  List.mem d.def_id
+                    (Charon.GAstUtils.g_declaration_group_to_list g)
+              | _ -> false)
+            declarations
+        in
+        if is_declared then crate
+        else
+          {
+            crate with
+            declarations =
+              Some (TypeGroup (NonRecGroup d.def_id) :: declarations);
+          }
+    | _ -> crate
+  in
+  { get; add_to_crate }
 
-    We do the following transformations:
+(** Rewrite the loops so that no [return] is left inside a loop: the interpreter
+    supports the exits [break 0] and [continue 0] only (the jumps to the
+    enclosing loops were eliminated by {!eliminate_outer_jumps}).
 
-    # Transformation 1:
+    The loops are rewritten from the innermost one, and the statements of a
+    block from the last one: when we rewrite a loop, the returns of its inner
+    loops were moved to its own level, and the code which follows it is in its
+    final form. A loop with returns (at its own level) is rewritten with the
+    first transformation below which applies; it is then followed by a [return]
+    at the level of the enclosing loop, which is rewritten in turn.
+
+    # Transformation 1: the loop has no breaks. All the exits of the loop
+    return: we replace the returns by breaks, and return after the loop.
     {[
-      loop {
-        if e {
-          return;
-        } else {
-          continue;
-        }
-      }
-
-        ~~>
-
-      loop {
-        if e {
-          break;
-        } else {
-          continue;
-        }
-      };
-      return;
+      loop {                          loop {
+        if e {                          if e {
+          return;           ~~>           break;
+        } else {                        } else {
+          continue;                       continue;
+        }                               }
+      }                               };
+                                      return;
     ]}
 
-    # Transformation 2:
+    # Transformations 2 and 3: the exit of the loop has an exit line, which ends
+    with a [return] (2) or a panic (3). We copy the exit line into the breaks,
+    so that all the exits of the loop return (or panic):
     {[
-      loop {
-        if e0 {
-          st0;
-          return;
-        } else if e1 {
-          st1;
-          break;
-        } else {
-          continue;
-        }
-      }
-      st2;
-      return;
-
-        ~~>
-
-      loop {
-        if e0 {
-          st0;
-          break;
-        } else if e1 {
-          st1;
-          st2;
-          break;
-        } else {
-          continue;
-        }
-      }
-      return;
+      loop {                          loop {
+        if e0 {                         if e0 {
+          st0;                            st0;
+          return;                         break;
+        } else if e1 {        ~~>       } else if e1 {
+          st1;                            st1;
+          break;                          st2;
+        } else {                          break;      // [panic] for (3)
+          continue;                     } else {
+        }                                 continue;
+      }                                 }
+      st2;                            }
+      return;  // [panic] for (3)     return;
     ]}
+    The exit line may leave the block of the loop: [st2] may end with a [break]
+    of an enclosing loop, after which the exit line goes on. This is the case of
+    the [return]s from nested loops in the code which Charon reconstructs:
+    [_0 := v; break] to a [return] after the outermost loop.
 
-    # Transformation 3:
+    # Transformation 4: otherwise. The exit of the loop leads to a loop, or to a
+    [continue] of an enclosing loop. The returns of the loop and the paths which
+    exit it normally join at the exit of the loop: the returned value, which
+    [_0] holds on the first ones only, would be undefined after the join. We
+    carry it out of the loop in a fresh local [ret : Option<T>] (with [T] the
+    return type), which is [None] on the other paths:
     {[
-      loop {
-        if e0 {
-          st0;
-          return;
-        } else if e1 {
-          st1;
-          break;
-        } else {
-          continue;
-        }
-      }
-      st2;
-      panic;
+      loop {                          ret := None;
+        ...                           loop {
+          _0 := v;                      ...
+          return;           ~~>           _0 := v;
+        ...                               ret := Some(move _0);
+      }                                   break;
+      st;                               ...
+                                      }
+                                      match ret {
+                                        Some => { _0 := move (ret as Some).0;
+                                                  return; }
+                                        _ => {}
+                                      }
+                                      st;
+    ]}
+    The [StorageDead]s and [Drop]s right before the returns (which end the
+    scopes the return leaves) which are common to all the returns move with the
+    return after the loop: left inside the loop, they would end the locals of
+    the enclosing scopes on the paths which return only, and those locals would
+    be undefined after the join. *)
+let update_loops (option_decl : option_decl) (crate : crate) (f : fun_decl) :
+    fun_decl =
+  match f.body with
+  | StructuredBody body ->
+      let f0 = f in
+      let span = f.item_meta.span in
+      let mk_st span kind : statement =
+        { span; statement_id = StatementId.zero; kind; comments_before = [] }
+      in
+      let mk_block span statements : block =
+        { span; block_id = BlockId.zero; statements }
+      in
+      (* The fresh locals [ret] of Transformation 4 *)
+      let new_locals = ref [] in
+      let _, gen_local =
+        LocalId.mk_stateful_generator_starting_at_id
+          (LocalId.of_int (List.length body.locals.locals))
+      in
+      let ret_ty =
+        ([%unwrap_with_span] span
+           (List.find_opt
+              (fun (l : local) -> l.index = LocalId.zero)
+              body.locals.locals)
+           "The function has no return local")
+          .local_ty
+      in
+      let ret_place : place = { kind = PlaceLocal LocalId.zero; ty = ret_ty } in
 
-        ~~>
+      let block_has_no_breaks (b : block) : bool =
+        let visitor =
+          object
+            inherit [_] iter_statement
+            method! visit_Break _ _ = raise Found
+          end
+        in
+        try
+          visitor#visit_block () b;
+          true
+        with Found -> false
+      in
 
-      loop {
-        if e0 {
-          st0;
-          break;
-        } else if e1 {
-          st1;
-          st2;
-          panic;
-        } else {
-          continue;
-        }
-      }
-      return;
-    ]} *)
-let update_loops (crate : crate) (f : fun_decl) : fun_decl =
-  let f0 = f in
-  let span = f.item_meta.span in
-
-  let visitor =
-    object (self)
-      inherit [_] map_statement as super
-
-      (* [after]: the list of statements coming *after* this one in this block.
-
-         We return:
-         - the list of statements resulting from updating the current statement
-         - the list of statements to put after and that are yet to be updated
-           (the reason is that we might have moved some of those statements
-           inside the current statement).
-      *)
-      method update_statement (depth : int) (st : statement)
-          (after : statement list) : statement list * statement list =
+      let return_to_break (st : statement) : statement =
         match st.kind with
-        | Loop loop -> (
-            (* Recursively update the loop.
+        | Return -> { st with kind = Break 0 }
+        | _ -> st
+      in
 
-               Note that doing this will raise an exception if we find a loop with
-               an early return. *)
-            try ([ { st with kind = self#visit_Loop (depth + 1) loop } ], after)
-            with FoundStatement return_st ->
-              (* An exception was raised: it means we found a return in the loop: attempt
-                 to replace it with a break.
+      (* Transformation 1 *)
+      let transformation_1 (st : statement) (body : block) : statement list =
+        let body = map_loop_level (fun st -> [ return_to_break st ]) body in
+        [ { st with kind = Loop body }; mk_st st.span Return ]
+      in
 
-                 There are 2 cases:
-                 - either the loop does not contain any break, in which case we
-                   can simply replace the return with a break, and move the return
-                   after the loop (this is transformation 1 above)
-                 - or there is already a break in the loop: we can apply transformation 2
-                   (resp., 3) if the statements after the loop end with a return (resp., a panic)
-              *)
-              let block_has_no_breaks (b : block) : bool =
-                let visitor =
-                  object
-                    inherit [_] iter_statement
-                    method! visit_Break _ _ = raise Found
-                  end
-                in
-                try
-                  visitor#visit_block () b;
-                  true
-                with Found -> false
-              in
-              if block_has_no_breaks loop then (* Transformation 1 *)
-                let block_replace (b : block) : block =
-                  let visitor =
-                    object
-                      inherit [_] map_statement
-                      method! visit_Loop i loop = super#visit_Loop (i + 1) loop
+      (* Transformations 2 and 3, with the exit line [line] of the loop *)
+      let transformation_2_3 (st : statement) (body : block)
+          (return_st : statement) (line : statement list) : statement list =
+        let line = List.map return_to_break line in
+        let body =
+          map_loop_level
+            (fun st ->
+              match st.kind with
+              | Return -> [ return_to_break st ]
+              | Break i ->
+                  [%sanity_check] span (i = 0);
+                  line
+              | _ -> [ st ])
+            body
+        in
+        [ { st with kind = Loop body }; return_st ]
+      in
 
-                      method! visit_Return i =
-                        [%sanity_check] span (i = 0);
-                        (* Replace the return with a break *)
-                        Break i
-                    end
-                  in
-                  visitor#visit_block 0 b
-                in
-                let loop = block_replace loop in
-                let loop : statement = { st with kind = Loop loop } in
-                let loop = super#visit_statement depth loop in
-                let return : statement =
-                  {
-                    span = st.span;
-                    statement_id =
-                      StatementId.zero (* we'll refresh this later *);
-                    kind = Return;
-                    comments_before = [];
-                  }
-                in
-                ([ loop; return ], after)
-              else
-                (* Transformations 2 and 3 *)
-                (* Check if the statements after the loop end with a return or a panic.
-                   We output the statements with which to replace breaks.
-                *)
-                let rec decompose_after (after : statement list) :
-                    statement list =
-                  match after with
-                  | [] ->
-                      [%craise] span
-                        "Early returns inside of loops are not supported yet"
-                  | st :: after -> (
+      (* Transformation 4 *)
+      let transformation_4 (st : statement) (body : block)
+          (return_st : statement) (after : statement list) : statement list =
+        let span = st.span in
+        let option = option_decl.get f.item_meta.span in
+        let none, some =
+          match option.kind with
+          | Enum [ none; some ] -> (none, some)
+          | _ -> [%internal_error] span
+        in
+        let tref : type_decl_ref =
+          {
+            id = option.def_id;
+            generics = { empty_generic_args with types = [ ret_ty ] };
+            builtin = None;
+          }
+        in
+        let ret : place =
+          let local : local =
+            {
+              index = gen_local ();
+              local_ty = TAdt tref;
+              name = Some "ret";
+              span;
+              is_mutable = true;
+              borrowck_constraints = [];
+              drop_flag_for = None;
+            }
+          in
+          new_locals := local :: !new_locals;
+          { kind = PlaceLocal local.index; ty = local.local_ty }
+        in
+        let mk_option (v : variant) (ops : operand list) : rvalue =
+          Aggregate (AggregatedAdt (tref, Some v.id, None), ops)
+        in
+        (* The scope ends right before a return *)
+        let is_epilogue (st : statement) =
+          match st.kind with
+          | StorageDead _ | Drop _ -> true
+          | _ -> false
+        in
+        (* The longest suffix of the scope ends which is common to the returns *)
+        let common_epilogue =
+          let epilogues = ref [] in
+          let visitor =
+            object
+              inherit [_] iter_statement as super
+              method! visit_Loop _ _ = ()
+
+              method! visit_block env b =
+                let rec scan (rev_epilogue : statement list)
+                    (stl : statement list) =
+                  match stl with
+                  | [] -> ()
+                  | st :: stl -> (
                       match st.kind with
-                      | Return -> [ { st with kind = Break 0 } ]
-                      | Panic _ | UnwindTerminate _ | UndefinedBehavior ->
-                          [ st ]
-                      | _ -> st :: decompose_after after)
+                      | Return ->
+                          epilogues := List.rev rev_epilogue :: !epilogues;
+                          scan [] stl
+                      | _ when is_epilogue st -> scan (st :: rev_epilogue) stl
+                      | _ -> scan [] stl)
                 in
-                let after = decompose_after after in
-                let replace (st : statement) : statement list =
+                scan [] b.statements;
+                super#visit_block env b
+            end
+          in
+          visitor#visit_block () body;
+          (* The same end of scope (the unwinding blocks of drops differ) *)
+          let same (s0 : statement) (s1 : statement) =
+            match (s0.kind, s1.kind) with
+            | StorageDead l0, StorageDead l1 -> l0 = l1
+            | Drop (p0, f0, k0, _), Drop (p1, f1, k1, _) ->
+                p0 = p1 && f0 = f1 && k0 = k1
+            | _ -> false
+          in
+          let common_suffix (l0 : statement list) (l1 : statement list) =
+            let rec go acc l0 l1 =
+              match (l0, l1) with
+              | s0 :: l0, s1 :: l1 when same s0 s1 -> go (s0 :: acc) l0 l1
+              | _ -> acc
+            in
+            go [] (List.rev l0) (List.rev l1)
+          in
+          match !epilogues with
+          | [] -> [%internal_error] span
+          | e :: el -> List.fold_left common_suffix e el
+        in
+        let n_common = List.length common_epilogue in
+        (* Replace the returns of the loop (and the common end of their
+           epilogue) by [ret := Some(move _0); break 0] *)
+        let body =
+          let visitor =
+            object (self)
+              inherit [_] map_statement_base
+              method! visit_Loop _ loop = Loop loop
+
+              method! visit_block env b =
+                let rewrite (rev_out : statement list) (st : statement) =
+                  let st = self#visit_statement env st in
                   match st.kind with
                   | Return ->
-                      (* Replace the return with a break *)
-                      [ { st with kind = Break 0 } ]
-                  | Break i ->
-                      (* Move the statements [after] before the break *)
-                      [%cassert] span (i = 0)
-                        "Breaks to outer loops are not supported yet";
-                      after
-                  | _ -> [ st ]
+                      let rev_out = Collections.List.drop n_common rev_out in
+                      { st with kind = Break 0 }
+                      :: mk_st st.span
+                           (Assign (ret, mk_option some [ Move ret_place ]))
+                      :: rev_out
+                  | _ -> st :: rev_out
                 in
-
-                let block_visitor =
-                  object (self)
-                    inherit [_] map_statement_base as super
-
-                    method! visit_Loop depth loop =
-                      super#visit_Loop (depth + 1) loop
-
-                    method! visit_block depth b =
-                      (* Only replace if the depth is 0 (it means we haven't dived
-                         into an inner loop) *)
-                      if depth = 0 then
-                        let update st =
-                          replace (self#visit_statement depth st)
-                        in
-                        {
-                          b with
-                          statements =
-                            List.flatten (List.map update b.statements);
-                        }
-                      else b
-                  end
-                in
-
-                let loop = block_visitor#visit_block 0 loop in
-                let loop : statement = { st with kind = Loop loop } in
-                let loop = super#visit_statement depth loop in
-                ([ loop; return_st ], []))
-        | _ -> ([ self#visit_statement depth st ], after)
-
-      method! visit_block depth (block : block) : block =
-        let rec update (stl : statement list) : statement list =
-          match stl with
-          | [] -> []
-          | st :: stl ->
-              let stl0, stl1 = self#update_statement depth st stl in
-              stl0 @ update stl1
+                {
+                  b with
+                  statements = List.rev (List.fold_left rewrite [] b.statements);
+                }
+            end
+          in
+          visitor#visit_block () body
         in
-        { block with statements = update block.statements }
+        let discriminant (v : variant) : constant_expr =
+          let ty : ty =
+            match v.discriminant with
+            | SignedInteger (ity, _) -> TScalar (TInteger (Signed ity))
+            | UnsignedInteger (uty, _) -> TScalar (TInteger (Unsigned uty))
+          in
+          { kind = CDiscriminant (tref, v.id); ty }
+        in
+        let some_value : place =
+          {
+            kind = PlaceProjection (ret, Field (Some some.id, FieldId.zero));
+            ty = ret_ty;
+          }
+        in
+        let dispatch : switch_data =
+          {
+            scrutinee = SwitchDiscriminant ret;
+            branches = [ (discriminant some, BranchId.zero) ];
+            fallback = Some (BranchId.of_int 1);
+          }
+        in
+        let on_return =
+          mk_st span (Assign (ret_place, Use (Move some_value, NoRetag)))
+          :: common_epilogue
+          @ [ return_st ]
+        in
+        [
+          mk_st span (Assign (ret, mk_option none []));
+          { st with kind = Loop body };
+          mk_st span
+            (Switch
+               ( dispatch,
+                 [ mk_block span on_return; mk_block span [ mk_st span Nop ] ]
+               ));
+        ]
+        @ after
+      in
 
-      method! visit_Break depth i =
-        [%cassert] span (i = 0) "Breaks to outer loops are not supported yet";
-        super#visit_Break depth i
+      (* Rewrite a loop whose body was rewritten, followed by [after], in a
+         block of context [k] *)
+      let update_loop (k : block_context) (st : statement) (body : block)
+          (after : statement list) : statement list =
+        match find_at_loop_level (fun st -> st.kind = Return) body with
+        | None -> { st with kind = Loop body } :: after
+        | Some return_st -> (
+            if block_has_no_breaks body then transformation_1 st body @ after
+            else
+              match exit_line k after with
+              | Some line -> transformation_2_3 st body return_st line
+              | None -> transformation_4 st body return_st after)
+      in
+      let visitor =
+        object
+          inherit map_in_context
 
-      method! visit_Continue depth i =
-        [%cassert] span (i = 0) "Continue to outer loops are not supported yet";
-        super#visit_Continue depth i
-
-      method! visit_statement depth st =
-        match st.kind with
-        | Return ->
-            [%cassert] span (depth <= 1)
-              "Returns inside of nested loops are not supported yet";
-            (* If we are inside a loop we need to get rid of the return.
-
-               Note that raising an exception containing the full return
-               statement allows us to use its span when moving it after the loop. *)
-            if depth = 1 then raise (FoundStatement st) else st
-        | _ -> super#visit_statement depth st
-
-      method! visit_Return _ =
-        (* The Return case should have been caught by the [visit_statement] method *)
-        [%internal_error] span
-    end
-  in
-
-  (* Map  *)
-  let body =
-    match f.body with
-    | StructuredBody body ->
-        StructuredBody { body with body = visitor#visit_block 0 body.body }
-    | other -> other
-  in
-
-  let f : fun_decl = { f with body } in
-  [%ldebug
-    let env = Print.crate_to_fmt_env crate in
-    "Before/after [update_loops]:\n"
-    ^ Print.fun_decl_to_string env "" " " f0
-    ^ "\n\n"
-    ^ Print.fun_decl_to_string env "" " " f];
-  f
+          method rewrite k st after =
+            match st.kind with
+            | Loop body -> update_loop k st body after
+            | _ -> st :: after
+        end
+      in
+      let body_body = visitor#visit_block body_context body.body in
+      let locals =
+        { body.locals with locals = body.locals.locals @ List.rev !new_locals }
+      in
+      let f =
+        { f with body = StructuredBody { body with body = body_body; locals } }
+      in
+      [%ldebug
+        let env = Print.crate_to_fmt_env crate in
+        "Before/after [update_loops]:\n"
+        ^ Print.fun_decl_to_string env "" " " f0
+        ^ "\n\n"
+        ^ Print.fun_decl_to_string env "" " " f];
+      f
+  | _ -> f
 
 (** Inline what comes after an [if then else], a [switch] or a [match], etc.
     under certain conditions, to prevent useless joins from being performed by
@@ -3485,6 +3831,8 @@ let apply_passes (crate : crate) : crate =
   in
   let crate = update_array_default crate in
   let crate = anon_consts_to_calls crate in
+  (* [core::option::Option], which [update_loops] may need *)
+  let option_decl = mk_option_decl crate in
   (* Passes that apply to individual function bodies *)
   let function_passes =
     [
@@ -3496,8 +3844,9 @@ let apply_passes (crate : crate) : crate =
       ("panics_as_failures", panics_as_failures);
       ("expand_three_way_compare", expand_three_way_compare);
       ("fuse_discriminant_switches", fuse_discriminant_switches);
+      ("restore_returns", restore_returns);
       ("eliminate_outer_jumps", eliminate_outer_jumps);
-      ("update_loop", update_loops);
+      ("update_loop", update_loops option_decl);
       ("remove_useless_joins", remove_useless_joins);
       ( "remove_shallow_borrows_storage_live_dead",
         remove_shallow_borrows_storage_live_dead );
@@ -3548,6 +3897,7 @@ let apply_passes (crate : crate) : crate =
           crate.fun_decls)
   in
   let crate = { crate with fun_decls } in
+  let crate = option_decl.add_to_crate crate in
   let crate = strip_unnecessary_target_suffixes crate in
   let crate = filter_marker_traits crate in
   let crate = filter_type_aliases crate in

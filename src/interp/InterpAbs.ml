@@ -297,17 +297,17 @@ let convert_value_to_output_avalues (span : Meta.span) (ctx : eval_ctx)
             value = EAdt { borrow_proj = true; variant_id; fields = outputs };
             ty = proj_ty;
           } )
-    | VBorrow bc, TRef (rid, ref_ty, kind) ->
+    | VBorrow bc, TRef (rid, ref_ty, _) ->
         [%cassert] span (ty_no_regions ref_ty)
           "Nested borrows are not supported yet";
         if keep_region rid then
           match bc with
           | VSharedBorrow (bid, sid) ->
-              (* Push a region abstraction for this borrow *)
-              let rid = ctx.fresh_region_id () in
-              let ty = TRef (RVar (Free rid), ref_ty, kind) in
+              (* The borrow goes to the abstraction which owns its region
+                 [rid]: its type is the projection type (as for the mutable
+                 borrows below) *)
               let value = ABorrow (ASharedBorrow (pm, bid, sid)) in
-              let value : tavalue = { value; ty } in
+              let value : tavalue = { value; ty = proj_ty } in
               let ev = mk_etuple ~borrow_proj:true [] in
               ([ value ], ev)
           | VMutBorrow (bid, bv) ->
@@ -687,12 +687,20 @@ let abs_split_markers (span : Meta.span) (ctx : eval_ctx) (abs : abs) : abs =
     avalues = List.concat (List.map (tavalue_split_marker span ctx) abs.avalues);
   }
 
+(** Whether a pair of a loan projector and a borrow projector with the
+    projection type [proj_ty], in an abstraction owning the regions [owned],
+    carries a value in the continuations of the abstraction: the continuations
+    only contain the projections of mutable borrows of the owned regions (see
+    {!add_abs_cont_to_abs}), as the projections of shared borrows give nothing
+    back. *)
+let proj_carries_value (ctx : eval_ctx) (owned : region_set) (proj_ty : ty) :
+    bool =
+  ty_has_mut_borrow_for_region_in_set ctx.type_ctx.type_infos owned proj_ty
+
 (** Auxiliary function for {!merge_abstractions}.
 
-    Phase 1 of the merge: we simplify all loan/borrow pairs, if a loan is in the
-    left abstraction and its corresponding borrow is in the right abstraction.
-
-    Important: this is asymmetric (the loan must be in the left abstraction).
+    Phase 1 of the merge: we simplify the loan/borrow pairs where the loan is in
+    one abstraction and its corresponding borrow is in the other one.
 
     Example:
     {[
@@ -700,11 +708,36 @@ let abs_split_markers (span : Meta.span) (ctx : eval_ctx) (abs : abs) : abs =
           ~~> abs1 { MB l1 }
     ]}
 
-    But:
+    Important: for the pairs which carry a value in the continuations (mutable
+    loans and borrows, and the projections of {!proj_carries_value}), this is
+    asymmetric: the loan must be in the left abstraction. The continuation of
+    the merged abstraction feeds the outputs of the right continuation (the
+    values given back by its borrows) to the inputs of the left continuation
+    (the values given back to its loans), and can not feed values in the other
+    direction (see {!merge_abs_conts_aux}). For instance:
     {[
       abs1 { MB l0 } |><| abs0 { ML l0, MB l1 }
           ~~> abs1 { MB l0, ML l0, MB l1 }
     ]}
+
+    The pairs which carry no value (shared loans and borrows, and projections of
+    shared borrows only) do not appear in the continuations: we simplify them
+    whichever abstraction holds the loan, so that the merge is symmetric for
+    them. For instance:
+    {[
+      abs1 { SB l0 } |><| abs0 { SL l0 v, MB l1 }
+          ~~> abs1 { SL l0 v, MB l1 }
+    ]}
+    This matters when each of the two abstractions holds a loan whose borrow is
+    in the other one: the pairs simplify in both directions, instead of leaving
+    a loan and its borrow in the merged abstraction (which can then never end).
+    This happens for instance when a join links two pairs of abstractions
+    crosswise (see [tests/src/join_shared_borrows.rs]).
+
+    The way we simplify a pair doesn't depend on its direction: we remove the
+    shared borrow (and keep the shared loan, which may have other borrows: it is
+    ended later if it has none, see {!end_endable_shared_loans_at_abs}), and we
+    remove both the loan projector and the borrow projector.
 
     We return the list of merged values.
 
@@ -781,13 +814,33 @@ let merge_abstractions_merge_loan_borrow_pairs (span : Meta.span)
     right_avalues := av :: !right_avalues
   in
 
+  (* Remove the left avalues which satisfy [pred], and return [true] if there
+     were some *)
+  let remove_left_avalues (pred : tavalue -> bool) : bool =
+    let removed, kept = List.partition pred !left_avalues in
+    left_avalues := kept;
+    removed <> []
+  in
+
   let rec add_avalue (av : tavalue) : unit =
     match av.value with
     | ALoan lc -> (
         match lc with
-        | AMutLoan _ | ASharedLoan _ ->
-            (* We simply add the value: we only merge loans coming from the *left*
-              (this one comes from the right) with borrows coming from the *right*. *)
+        | AMutLoan _ ->
+            (* We simply add the value: a mutable loan coming from the *right*
+               can't be merged with a borrow coming from the *left*, as the pair
+               carries a value. *)
+            push_right_avalue av
+        | ASharedLoan (pm, bid, _, _) ->
+            (* The pair carries no value: if the left abstraction holds
+               corresponding shared borrows we remove them (and keep the loan,
+               as when the loan comes from the left). *)
+            let is_borrow (av : tavalue) : bool =
+              match av.value with
+              | ABorrow (ASharedBorrow (pm', bid', _)) -> pm = pm' && bid = bid'
+              | _ -> false
+            in
+            let _ = remove_left_avalues is_borrow in
             push_right_avalue av
         | AEndedMutLoan { child; given_back; given_back_meta = _ } ->
             add_avalue child;
@@ -848,10 +901,30 @@ let merge_abstractions_merge_loan_borrow_pairs (span : Meta.span)
         end
     | ASymbolic (pm, proj) -> begin
         match proj with
-        | AProjLoans _ ->
-            (* We simply add the value: we only merge loans coming from the *left*
-               (this one comes from the right) with borrows coming from the *right*. *)
-            push_right_avalue av
+        | AProjLoans { proj; consumed; borrows } ->
+            [%sanity_check] span (consumed = []);
+            [%sanity_check] span (borrows = []);
+            if proj_carries_value ctx abs1.regions.owned proj.proj_ty then
+              (* We simply add the value: a loan projector coming from the
+               *right* can't be merged with a borrow projector coming from the
+               *left*, as the pair carries a value. *)
+              push_right_avalue av
+            else
+              (* The pair carries no value: if the left abstraction holds
+                 corresponding borrow projectors we remove them, together with
+                 the loan projector (as when the loan comes from the left). *)
+              let norm_proj_ty =
+                normalize_proj_ty abs1.regions.owned proj.proj_ty
+              in
+              let is_borrow (av : tavalue) : bool =
+                match av.value with
+                | ASymbolic (pm', AProjBorrows { proj = proj'; loans = _ }) ->
+                    pm = pm' && proj.sv_id = proj'.sv_id
+                    && normalize_proj_ty abs0.regions.owned proj'.proj_ty
+                       = norm_proj_ty
+                | _ -> false
+              in
+              if not (remove_left_avalues is_borrow) then push_right_avalue av
         | AProjBorrows { proj; loans } ->
             [%sanity_check] span (loans = []);
             (* Check if we need to eliminate it *)
@@ -898,6 +971,45 @@ let merge_abstractions_merge_loan_borrow_pairs (span : Meta.span)
 
   (* We are done *)
   !left_avalues @ List.rev !right_avalues
+
+(** Auxiliary function for {!merge_abstractions}.
+
+    Keep one copy of each shared borrow per projection marker.
+
+    Two abstractions may hold the same shared borrow with the same marker, for
+    instance when both of them borrow the shared loan [l0] in the right
+    environment. Their union then holds two copies of it:
+    {[
+      abs0 { ︙SB l0︙, ML l1 } |><| abs1 { ︙SB l0︙, ML l2 }
+          ~~>
+      abs2 { ︙SB l0︙, ML l1, ︙SB l0︙, ML l2 }
+    ]}
+
+    A shared borrow is duplicable and gives nothing back when its abstraction
+    ends: an abstraction holding [SB l0] twice in an environment constrains [l0]
+    exactly as one holding it once, as both copies end together with the
+    abstraction. We thus keep one copy, as {!abs_simplify_duplicated_borrows}
+    does inside a single abstraction (it is applied to each abstraction before
+    the merge, so each of them holds at most one copy per marker).
+
+    We do this after the markers have been split: the copies of a shared borrow
+    which remain then have pairwise distinct markers, which are complementary
+    ([PLeft] and [PRight]), and {!merge_abstractions_merge_markers} merges them.
+    Without markers (when reducing), this keeps one unmarked copy. *)
+let merge_abstractions_remove_duplicated_shared_borrows (avalues : tavalue list)
+    : tavalue list =
+  let seen = ref MarkedBorrowId.Set.empty in
+  let keep (av : tavalue) : bool =
+    match av.value with
+    | ABorrow (ASharedBorrow (pm, bid, _)) ->
+        let mid = (pm, bid) in
+        if MarkedBorrowId.Set.mem mid !seen then false
+        else (
+          seen := MarkedBorrowId.Set.add mid !seen;
+          true)
+    | _ -> true
+  in
+  List.filter keep avalues
 
 (** Auxiliary function for {!merge_abstractions}.
 
@@ -2109,6 +2221,10 @@ let merge_abstractions (span : Meta.span) (abs_kind : abs_kind)
      right:\n"
     ^ String.concat "\n" (List.map (tavalue_to_string ctx) avalues)];
 
+  (* The union may hold several copies of a shared borrow with the same marker:
+     keep one per marker. *)
+  let avalues = merge_abstractions_remove_duplicated_shared_borrows avalues in
+
   (* Phase 3: we now remove markers, by merging pairs of the same element with
      different markers into one element. To do so, we linearly traverse the list
      of avalues created through the first phase. *)
@@ -2269,6 +2385,80 @@ let abs_demote_static (abs : abs) (rid : RegionId.id) : abs =
   let owned = RegionSet.add r (RegionSet.remove RStatic abs.regions.owned) in
   { abs with regions = { owned } }
 
+(** Choose the region into which we merge the (non-static) regions [regions]
+    owned by the abstraction [abs_id] resulting from a merge (see
+    {!merge_into_first_abstraction}).
+
+    We substitute this region for the other ones in the whole context: this must
+    not change which values have ended regions (and are thus treated as
+    containing bottoms, see {!InterpUtils.bottom_in_value}), at least not in an
+    unsound way.
+
+    The regions of a merged abstraction may have ended in a joined context: the
+    set of ended regions of a join is the union of the ended regions of the
+    joined contexts (see {!InterpJoin.join_ctxs}), while an abstraction coming
+    from only one of the contexts may own a region which ended in the other one.
+    For instance, in:
+    {[
+      // The region abstraction of the call owns the region of its result
+      let b = match f(x) {
+        Bound::Included(s) => *s, // the result still borrows from the region
+        Bound::Excluded(_) => 0,  // same
+        Bound::Unbounded => 1,    // the result holds no borrow: the region ends
+      };
+    ]}
+    the region abstraction of the call comes from the contexts of the first two
+    branches, and owns a region which ended in the context of the third one. The
+    join of the result of the call is a fresh symbolic value with fresh regions,
+    whose region abstraction is merged with the region abstraction of the call
+    (see [tests/src/join_shared_borrows.rs]).
+    - Picking a region which ended makes the values which mention the live
+      regions unusable: this is sound, but loses precision. Above, the joined
+      result becomes unusable, and the contexts of the branches then do not
+      match the joined context.
+    - Picking a live region makes the values which mention the ended regions
+      usable again. This is unsound if some of them are outside of the
+      abstraction, for instance a symbolic value which appears in all the
+      contexts and whose region ended in one of them. Otherwise only the
+      projections of the abstraction mention the ended regions, and the region
+      abstraction itself is live. The values the join introduces are live in all
+      the joined contexts: the join fails on the values which contain bottoms or
+      ended regions (see {!InterpMatchCtxs}).
+
+    We thus pick a region which didn't end if the ended regions don't appear in
+    the context outside of the abstraction, and a region which ended otherwise.
+    In both cases we pick the region with the smallest id. Note that we only
+    substitute the regions in the environment: the regions we don't pick remain
+    in the set of ended regions, and appear nowhere. *)
+let pick_merged_abs_region (ctx : eval_ctx) (abs_id : AbsId.id)
+    (regions : RegionId.Set.t) : RegionId.id =
+  let ended = RegionId.Set.inter regions ctx.ended_regions in
+  let live = RegionId.Set.diff regions ctx.ended_regions in
+  if RegionId.Set.is_empty ended || RegionId.Set.is_empty live then
+    RegionId.Set.min_elt regions
+  else
+    let ended_appear_outside_abs =
+      let visitor =
+        object
+          inherit [_] iter_env as super
+
+          method! visit_abs env abs =
+            if abs.abs_id = abs_id then () else super#visit_abs env abs
+
+          method! visit_RVar _ var =
+            match var with
+            | Free rid when RegionId.Set.mem rid ended -> raise Utils.Found
+            | _ -> ()
+        end
+      in
+      try
+        visitor#visit_env () ctx.env;
+        false
+      with Utils.Found -> true
+    in
+    if ended_appear_outside_abs then RegionId.Set.min_elt ended
+    else RegionId.Set.min_elt live
+
 let merge_into_first_abstraction (span : Meta.span) (abs_kind : abs_kind)
     ~(can_end : bool) ~(with_abs_conts : bool)
     (merge_funs : merge_duplicates_funcs option) (ctx : eval_ctx)
@@ -2320,11 +2510,12 @@ let merge_into_first_abstraction (span : Meta.span) (abs_kind : abs_kind)
   let ctx = fst (ctx_subst_abs span ctx abs_id0 nabs) in
   let ctx = fst (ctx_remove_abs span ctx abs_id1) in
 
-  (* Merge all the regions from the abstraction into one (the first - i.e., the
-     one with the smallest id). Note that we need to do this in the whole
-     environment, as those regions may be referenced as ancestor regions by
-     the other abstractions, and may be present in symbolic values, etc. (this
-     is not the case if there are no nested borrows, but we anticipate).
+  (* Merge all the regions from the abstraction into one (see
+     {!pick_merged_abs_region} for the choice of this region). Note that we need
+     to do this in the whole environment, as those regions may be referenced as
+     ancestor regions by the other abstractions, and may be present in symbolic
+     values, etc. (this is not the case if there are no nested borrows, but we
+     anticipate).
 
      If the abstraction owns the static region, we merge all its regions into
      the static region (the abstraction then only owns the static region).
@@ -2341,8 +2532,7 @@ let merge_into_first_abstraction (span : Meta.span) (abs_kind : abs_kind)
       RegionId.Set.cardinal regions <= 1
     then ctx
     else
-      (* Pick the first region id (this is the smallest) *)
-      let rid = RegionId.Set.min_elt regions in
+      let rid = pick_merged_abs_region ctx nabs.abs_id regions in
       let rids = RegionId.Set.remove rid regions in
       ctx_merge_regions ctx rid rids
   in

@@ -767,21 +767,30 @@ let reduce_ctx_with_markers (merge_funs : merge_duplicates_funcs option)
             | [] -> None
             | abs_id1 :: _ ->
                 (* The loan and its corresponding borrow may be in the same
-                   abstraction. This can only happen with abstractions owning
-                   the static region: because we "promote" abstractions to the
-                   static region when merging them with abstractions owning
-                   the static region, there may be cycles between the
-                   abstractions owning the static region. When merging those,
-                   the loan/borrow pairs for which the borrow is in the left
-                   abstraction and the loan in the right abstraction are not
-                   eliminated (see
-                   {!InterpAbs.merge_abstractions_merge_loan_borrow_pairs}).
+                   abstraction if the merged abstractions formed a cycle: each
+                   of them held a loan whose borrow was in the other one. This
+                   happens when a join links two pairs of abstractions
+                   crosswise, or with abstractions owning the static region:
+                   because we "promote" abstractions to the static region when
+                   merging them with abstractions owning the static region,
+                   there may be cycles between them.
+
+                   When merging such abstractions, the pairs which carry no
+                   value in the continuations (shared loans and borrows, and
+                   projections of shared borrows) are eliminated whatever the
+                   direction, but a pair which carries a value is eliminated
+                   only if the loan is in the left abstraction (see
+                   {!InterpAbs.merge_abstractions_merge_loan_borrow_pairs}):
+                   otherwise the continuations of the abstractions would feed
+                   values to each other.
 
                    TODO: find a solution *)
                 [%cassert] span (abs_id0 <> abs_id1)
                   "Unimplemented: found a loan and its corresponding borrow in \
-                   the same region abstraction (this can happen in some \
-                   situations involving the 'static lifetime)";
+                   the same region abstraction (the merged region abstractions \
+                   give back values to each other through mutable borrows: \
+                   this can happen after a join, or in some situations \
+                   involving the 'static lifetime)";
                 [%ltrace
                   "merging abstraction " ^ AbsId.to_string abs_id1 ^ " into "
                   ^ AbsId.to_string abs_id0 ^ ":" ^ "\n- abs "

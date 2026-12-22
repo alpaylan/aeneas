@@ -462,6 +462,32 @@ let extract_cast_kind_gen (span : Meta.span)
              in
              let tgt = integer_type_to_string tgt in
              (cast_str, src, Some tgt)
+         | _, _ when literal_type_is_float src || literal_type_is_float tgt ->
+             (* Casts involving floats (Lean only: the other backends reject
+                float types). They are classified by direction; the source type
+                is an implicit argument, the target type is given. *)
+             let float_tag fty = "." ^ float_name fty in
+             let cast_str, tgt =
+               match (src, tgt) with
+               | TFloat _, TFloat fty -> ("FScalar.cast", float_tag fty)
+               | (TInt _ | TUInt _), TFloat fty ->
+                   let signed =
+                     Scalars.integer_type_is_signed (literal_as_integer src)
+                   in
+                   ( (if signed then "FScalar.ofIScalar" else "FScalar.ofUScalar"),
+                     float_tag fty )
+               | TFloat _, (TInt _ | TUInt _) ->
+                   let tgt = literal_as_integer tgt in
+                   let signed = Scalars.integer_type_is_signed tgt in
+                   ( (if signed then "FScalar.toIScalarSat"
+                      else "FScalar.toUScalarSat"),
+                     integer_type_to_string tgt )
+               | _ ->
+                   (* Rust has no casts between floats and [bool] or [char] *)
+                   [%craise] span
+                     "Unexpected cast between a float and a non-number"
+             in
+             (cast_str, None, Some tgt)
          | TBool, TInt _ | TBool, TUInt _ ->
              let tgt = literal_as_integer tgt in
              let cast_str =
@@ -585,7 +611,7 @@ let extract_unop (span : Meta.span)
     (extract_expr : inside:bool -> texpr -> unit) (fmt : F.formatter)
     ~(inside : bool) (unop : unop) (arg : texpr) : unit =
   match unop with
-  | Not _ | Neg _ | ArrayToSlice ->
+  | Not _ | Neg _ | FNeg _ | ArrayToSlice ->
       let unop = unop_name unop in
       if inside then F.pp_print_string fmt "(";
       F.pp_print_string fmt unop;
@@ -608,6 +634,11 @@ let extract_unop (span : Meta.span)
 let extract_binop (span : Meta.span) (ctx : extraction_ctx)
     (extract_expr : inside:bool -> texpr -> unit) (fmt : F.formatter)
     ~(inside : bool) (binop : binop) (arg0 : texpr) (arg1 : texpr) : unit =
+  (* The invariant of [Eq] and [Ne]: they denote structural equality, so they
+     are never applied to floats (whose [==] is [FCmp FEq]) *)
+  (match binop with
+  | Eq ty | Ne ty -> [%sanity_check] span (eq_is_structural ty)
+  | _ -> ());
   if inside then F.pp_print_string fmt "(";
   (* Some binary operations have a special notation depending on the backend *)
   (match (backend (), binop) with

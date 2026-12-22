@@ -1011,6 +1011,12 @@ and eval_switch_raw (config : config) (span : Meta.span) (data : switch_data)
             else
               (* Do not join the contexts: compose the continuations and continue *)
               (resl, cf)
+        | _, TScalar (TFloat _) ->
+            (* rustc lowers float patterns to [==] comparisons, never to a
+               [SwitchInt] on a float: only a hand-made LLBC reaches this *)
+            [%craise] span
+              "Unexpected switch on a float scrutinee: MIR lowers float \
+               patterns to `==` comparisons"
         | _ -> [%craise] span "Unsupported switch scrutinee"
       in
       (* Compose *)

@@ -1029,6 +1029,34 @@ let ctx_lookup_fun_decl_info (ctx : extraction_ctx) (id : A.FunDeclId.id) :
     pure_fun_translation option =
   A.FunDeclId.Map.find_opt id ctx.trans_funs
 
+(** The name of a float operation.
+
+    Only the Lean backend supports floats (the other backends reject float
+    types, see [SymbolicToPureTypes.translate_literal_type]). The Rust float
+    layer of the Lean library ([Aeneas/Std/Float/Rust]) defines the operations
+    once for all float types, as [FScalar.add], [FScalar.lt], etc.: the float
+    type is an implicit argument. *)
+let float_op_name (op : string) : string = "FScalar." ^ op
+
+let float_binop_name (op : float_binop) : string =
+  float_op_name
+    (match op with
+    | FAdd -> "add"
+    | FSub -> "sub"
+    | FMul -> "mul"
+    | FDiv -> "div"
+    | FRem -> "rem")
+
+let float_cmp_name (cmp : float_cmp) : string =
+  float_op_name
+    (match cmp with
+    | FEq -> "eq"
+    | FNe -> "ne"
+    | FLt -> "lt"
+    | FLe -> "le"
+    | FGt -> "gt"
+    | FGe -> "ge")
+
 (** Small helper to compute the name of a unary operation *)
 let unop_name (unop : unop) : string =
   match unop with
@@ -1049,6 +1077,7 @@ let unop_name (unop : unop) : string =
       match backend () with
       | Lean -> "-."
       | _ -> int_name int_ty ^ "_neg")
+  | FNeg _ -> float_op_name "neg"
   | ArrayToSlice -> (
       match backend () with
       | Lean -> "Std.Array.to_slice"
@@ -1085,6 +1114,8 @@ let named_binop_name (binop : binop) : string =
   | BoolAnd -> "bool_and"
   | BoolOr -> "bool_or"
   | BoolXor -> "bool_xor"
+  | FBinop (op, _) -> float_binop_name op
+  | FCmp (cmp, _) -> float_cmp_name cmp
   | _ -> raise (Failure "Unreachable")
 
 let dyn_constructor () = "Dyn.mk" (* TODO: backends other than Lean *)

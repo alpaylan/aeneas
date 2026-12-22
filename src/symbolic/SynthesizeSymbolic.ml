@@ -84,7 +84,11 @@ let synthesize_symbolic_expansion (span : Meta.span) (sv : symbolic_value)
         (* Return *)
         ExpandInt (int_ty, branches, otherwise)
     | TScalar (TFloat _) ->
-        [%craise] span "Float are not supported in Aeneas yet"
+        (* Unreachable from real MIR: rustc lowers float patterns to [==]
+           comparisons, never to a [SwitchInt] on a float *)
+        [%craise] span
+          "Unexpected switch on a float scrutinee: MIR lowers float patterns \
+           to `==` comparisons"
     | TAdt _ ->
         (* Branching: it is necessarily an enumeration expansion *)
         let get_variant (see : symbolic_expansion option) :

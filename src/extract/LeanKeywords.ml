@@ -2,6 +2,7 @@
 
 let lean_keywords : string list =
   [
+    "GL";
     "PiType";
     "Prop";
     "Sort";
@@ -74,6 +75,9 @@ let lean_keywords : string list =
     "deprecate";
     "deprecated_module";
     "deprecated_syntax";
+    "derive_float_spec";
+    "derive_float_specs";
+    "derive_float_specs_at";
     "deriving";
     "do";
     "docs_to_verso";
@@ -94,6 +98,7 @@ let lean_keywords : string list =
     "extends";
     "f!";
     "finally";
+    "float_spec_coverage";
     "for";
     "forall";
     "from";
@@ -235,6 +240,7 @@ let lean_keywords : string list =
     "structure";
     "sudo";
     "suffices";
+    "suppress_compilation";
     "syntax";
     "tactic_alt";
     "tactic_extension";
@@ -266,6 +272,7 @@ let lean_keywords : string list =
     "unsafe";
     "unseal";
     "unset_option";
+    "unsuppress_compilation";
     "until";
     "using";
     "using!";
@@ -278,8 +285,10 @@ let lean_keywords : string list =
     "with";
     "with_weak_namespace";
     "without_expected_type";
+    "ℂ";
     "ℕ";
     "ℚ";
+    "ℝ";
     "ℤ";
     "𝒫";
   ]

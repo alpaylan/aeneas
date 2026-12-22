@@ -726,10 +726,16 @@ let simplify_duplicate_calls =
   lift_expr_map_visitor_with_state simplify_duplicate_calls_visitor
     TExprMap.empty
 
-(** A helper predicate *)
+(** A helper predicate.
+
+    Float operations (including the casts from and to floats) are pure and are
+    never lifted. *)
 let lift_unop (unop : unop) : bool =
   match unop with
-  | Not None -> false
+  | Not None | FNeg _ -> false
+  | Cast (CastLit (src, tgt))
+    when PureUtils.literal_type_is_float src
+         || PureUtils.literal_type_is_float tgt -> false
   | Not (Some _) | Neg _ | Cast _ | ArrayToSlice -> true
 
 (** A helper predicate *)
@@ -738,8 +744,17 @@ let inline_unop unop = not (lift_unop unop)
 (** A helper predicate *)
 let lift_binop (binop : binop) : bool =
   match binop with
-  | Eq _ | Lt _ | Le _ | Ne _ | Ge _ | Gt _ | BoolAnd | BoolOr | BoolXor ->
-      false
+  | Eq _
+  | Lt _
+  | Le _
+  | Ne _
+  | Ge _
+  | Gt _
+  | BoolAnd
+  | BoolOr
+  | BoolXor
+  | FBinop _
+  | FCmp _ -> false
   | BitXor _
   | BitAnd _
   | BitOr _

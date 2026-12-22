@@ -971,6 +971,40 @@ let literal_as_integer (literal : literal_type) : integer_type =
   | TUInt ty -> Unsigned ty
   | _ -> raise (Failure "Unreachable")
 
+let literal_type_is_float (t : literal_type) : bool =
+  match t with
+  | TFloat _ -> true
+  | _ -> false
+
+(** The float type of [t], if [t] is a float type *)
+let ty_as_float_opt (t : ty) : float_type option =
+  match t with
+  | TLiteral (TFloat fty) -> Some fty
+  | _ -> None
+
+(** Whether a type mentions a float type *)
+let ty_mentions_float (ty : ty) : bool =
+  let visitor =
+    object
+      inherit [_] iter_ty
+      method! visit_TFloat _ _ = raise Utils.Found
+    end
+  in
+  try
+    visitor#visit_ty () ty;
+    false
+  with Utils.Found -> true
+
+(** Whether Rust's [==] on the type [ty] is structural (propositional) equality:
+    this is the invariant of [Pure.Eq] and [Pure.Ne].
+
+    It is false for floats, whose [==] is IEEE equality ([-0.0 == +0.0] and
+    [NaN != NaN]): float equality is [FCmp FEq]. It is false, conservatively,
+    for every type that mentions a float type. [Eq] is only built for the
+    operands of Rust's primitive [==] (literal types) and for [str], so ADT
+    definitions need not be unfolded. *)
+let eq_is_structural (ty : ty) : bool = not (ty_mentions_float ty)
+
 let mk_result_ty (ty : ty) : ty =
   TAdt (TBuiltin TResult, mk_generic_args_from_types [ ty ])
 
@@ -2878,7 +2912,7 @@ let binop_can_fail : binop -> bool = function
   | Mul (OWrap, _)
   | Shl (OWrap, _, _)
   | Shr (OWrap, _, _)
-  | BoolAnd | BoolOr | BoolXor | Cmp _ -> false
+  | BoolAnd | BoolOr | BoolXor | Cmp _ | FBinop _ | FCmp _ -> false
   | Div _ | Rem _ | Add _ | Sub _ | Mul _ | Shl _ | Shr _ -> true
 
 let mk_bool_not (b : texpr) : texpr =
@@ -2898,3 +2932,32 @@ let mk_bool_or (b0 : texpr) (b1 : texpr) : texpr =
   in
   let app1 = { e = App (binop, b0); ty = TArrow (bool_ty, bool_ty) } in
   { e = App (app1, b1); ty = bool_ty }
+
+(** Whether a translated function mentions a float type, in its signature or its
+    body *)
+let fun_decl_mentions_float (d : fun_decl) : bool =
+  let visitor =
+    object
+      inherit [_] iter_expr
+      method! visit_TFloat _ _ = raise Utils.Found
+    end
+  in
+  try
+    List.iter (visitor#visit_ty ()) d.signature.inputs;
+    visitor#visit_ty () d.signature.output;
+    Option.iter (fun (b : fun_body) -> visitor#visit_texpr () b.body) d.body;
+    false
+  with Utils.Found -> true
+
+(** Whether a translated type declaration mentions a float type *)
+let type_decl_mentions_float (d : type_decl) : bool =
+  let visitor =
+    object
+      inherit [_] iter_type_decl
+      method! visit_TFloat _ _ = raise Utils.Found
+    end
+  in
+  try
+    visitor#visit_type_decl () d;
+    false
+  with Utils.Found -> true

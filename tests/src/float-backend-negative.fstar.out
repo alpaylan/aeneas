@@ -1,0 +1,5 @@
+[[92mInfo[39m ] Imported: tests/llbc/float_backend_negative.llbc
+[[91mError[39m] Floating-point numbers are only supported by the Lean backend
+Source: 'tests/src/float-backend-negative.rs', lines 6:0-8:1
+Compiler source: symbolic/SymbolicToPureTypes.ml, line 48
+

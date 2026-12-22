@@ -25,12 +25,37 @@
     implementations [core::clone::Clone<u32>], ... A wildcard [_] matches any
     path element.
 
-    The filters are applied when the tables are built, so all the places which
-    consult a table see the same result. *)
+    The models depend on each other: a model is written in terms of the models
+    of the items its interface mentions. The model of [f32::classify] returns
+    the model of [core::num::FpCategory]; once a filter removes that model, the
+    crate's translation of [FpCategory] and the type the model of [classify]
+    returns disagree. So the removed entries remove, in turn, the entries whose
+    item mentions one of their items in its interface, until nothing changes:
+    the filters are closed under the dependencies of the models (see
+    {!ExtractBuiltin.close_filters_over_crate}, which computes the closure on
+    the crate). An item whose entry is removed this way is translated like the
+    items the filters select. A [-builtin] filter which selects the removed
+    entry keeps it, and the entries which depend on it with it:
+    [-no-builtin core::num::* -builtin core::num::FpCategory] keeps the models
+    of [FpCategory] and [f32::classify].
+
+    The filters and their closure are applied when the tables are built, so all
+    the places which consult a table see the same result. *)
 
 open Charon.NameMatcher
 
 let log = Logging.builtin_log
+
+(** The builtin tables *)
+type table = Globals | Types | TraitDecls | TraitImpls | Funs
+
+let table_name (t : table) : string =
+  match t with
+  | Globals -> "globals"
+  | Types -> "types"
+  | TraitDecls -> "trait declarations"
+  | TraitImpls -> "trait implementations"
+  | Funs -> "functions"
 
 type filter = {
   text : string;  (** The filter as the user wrote it *)
@@ -91,18 +116,71 @@ let is_disabled (pat : pattern) : bool =
   | [] -> false
   | last :: _ -> last.disable
 
-(** Remove the entries that the filters disable from a builtin table. [kind] is
-    used for logging. *)
-let filter_table (kind : string) (pattern_of : 'a -> pattern) (ls : 'a list) :
+(** The entries removed because they depend on a removed entry, by table (see
+    the closure, at the top of this file). Filled by
+    {!ExtractBuiltin.close_filters_over_crate} before the tables are built. *)
+let dependents : (table * pattern, unit) Hashtbl.t = Hashtbl.create 8
+
+(** Set when the first table is built: the closure must be complete by then *)
+let tables_built = ref false
+
+let is_dependent (t : table) (pat : pattern) : bool =
+  Hashtbl.mem dependents (t, pat)
+
+(** Record that the entry [pat] of [t] is removed because its item mentions
+    [cause], the pattern of a removed entry. If a [-builtin] filter selects
+    [pat], the user asked to keep it: warn that it is removed anyway. *)
+let add_dependent (t : table) (pat : pattern) ~(cause : pattern) : unit =
+  [%sanity_check_opt_span] None (not !tables_built);
+  if not (is_dependent t pat) then begin
+    Hashtbl.replace dependents (t, pat) ();
+    let kept_by =
+      List.filter
+        (fun f -> (not f.disable) && filter_selects f pat)
+        (filters ())
+    in
+    let c : print_config = { tgt = TkPattern } in
+    let pat = pattern_to_string c pat and cause = pattern_to_string c cause in
+    match List.rev kept_by with
+    | [] ->
+        log#linfo
+          (lazy
+            (Printf.sprintf
+               "builtin filters: the builtin [%s] is removed too: it mentions \
+                [%s], whose builtin is removed"
+               pat cause))
+    | f :: _ ->
+        log#lwarning
+          (lazy
+            (Printf.sprintf
+               "-builtin %s: the builtin [%s] is removed anyway: it mentions \
+                [%s], whose builtin is removed (add -builtin %s to keep both)"
+               f.text pat cause cause))
+  end
+
+(** Is a builtin entry removed, by a filter or because it depends on a removed
+    entry? *)
+let is_removed (t : table) (pat : pattern) : bool =
+  is_disabled pat || is_dependent t pat
+
+(** Remove from a builtin table the entries that the filters disable and the
+    entries which depend on them. *)
+let filter_table (t : table) (pattern_of : 'a -> pattern) (ls : 'a list) :
     'a list =
+  tables_built := true;
   if filters () = [] then ls
   else
-    let kept = List.filter (fun x -> not (is_disabled (pattern_of x))) ls in
+    let kept = List.filter (fun x -> not (is_removed t (pattern_of x))) ls in
+    let num_dependents =
+      List.length (List.filter (fun x -> is_dependent t (pattern_of x)) ls)
+    in
     log#linfo
       (lazy
-        (Printf.sprintf "builtin filters: removed %d of %d builtin %s"
+        (Printf.sprintf
+           "builtin filters: removed %d of %d builtin %s (%d of them because \
+            they depend on a removed builtin)"
            (List.length ls - List.length kept)
-           (List.length ls) kind));
+           (List.length ls) (table_name t) num_dependents));
     kept
 
 (** Check that every filter parses. *)

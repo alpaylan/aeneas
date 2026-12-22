@@ -1,0 +1,5 @@
+[[92mInfo[39m ] Imported: tests/llbc/float_raw_ptr_cast_negative.llbc
+[[91mError[39m] Raw ptr casts between pointers to floats are not supported
+Source: 'tests/src/float-raw-ptr-cast-negative.rs', lines 6:0-8:1
+Compiler source: symbolic/SymbolicToPureExpressions.ml, line 638
+
